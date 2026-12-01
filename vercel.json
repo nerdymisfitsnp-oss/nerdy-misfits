@@ -5,6 +5,10 @@
     {
       "path": "/api/keepalive",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/filament-inventory",
+      "schedule": "0 11 * * *"
     }
   ]
 }

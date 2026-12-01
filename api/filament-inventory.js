@@ -6,6 +6,7 @@
 // ============================================================================
 
 const SHEET_ID = '1bX6ofAxEnghIJD_OBGwtq_lInJ9LnF6CciF2Gws7cEU';
+const SHEET_HTML_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/htmlview?gid=0`;
 const SHEET_CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=0`;
 
 const TYPO_MAP = {"PLA PRI": "PLA PRO", "MATTE EARTH BRONW": "MATTE EARTH BROWN", "GREEN/WHITE CRYTSAL": "GREEN/WHITE CRYSTAL", "RAINBOW GLODEN SERIES": "RAINBOW GOLDEN SERIES", "FLORESCENT YELLOW": "FLUORESCENT YELLOW", "FUSCHIA": "FUCHSIA"};
@@ -85,17 +86,132 @@ function buildCategories(color, ftype, ext) {
   return tags;
 }
 
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ');
+}
+
+function stripTags(str) {
+  return decodeHtmlEntities(String(str || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+function buildFilamentRecord(idx, brand, color, ftype, ext, qty, rawImageUrl) {
+  const keyFull = `${brand}|${color}|${ftype}|${ext}`;
+  const keyShort = `${color}|${ftype}|${ext}`;
+  // Prefer fast locally-mirrored photo if already synced to /assets/filaments/, otherwise use live Google Sheet embedded image URL!
+  const localMirrored = PHOTO_MAP[keyFull] || PHOTO_MAP[keyShort] || '';
+  const liveRemoteImg = /^https?:\/\//i.test(rawImageUrl || '') ? rawImageUrl : '';
+  const image = localMirrored || liveRemoteImg;
+
+  const displayName = color
+    .split(' ')
+    .map((w) => (['PLA', 'TPU', 'PETG', 'GID'].includes(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
+    .join(' ')
+    .replace(/Glow-in-dark/i, 'Glow-in-Dark')
+    .replace(/\//g, ' / ');
+
+  const cl = color.toLowerCase(), tl = ftype.toLowerCase(), el = ext.toLowerCase();
+  const specialty = el.includes('tri') || cl.includes('glow') || cl.includes('gid') || tl.includes('wood') || tl.includes('tpu') || tl.includes('petg') || tl.includes('diamond') || cl.includes('stardust') || cl.includes('rainbow');
+  const shortTag =
+    (el.includes('tri') && tl.includes('silk')) ? 'Tri-Silk' :
+    (cl.includes('glow') && cl.includes('starry')) ? 'Glow+Sparkle' :
+    (cl.includes('glow') || cl.includes('gid')) ? 'Glow-in-Dark' :
+    (el.includes('coextrusion') && tl.includes('silk')) ? 'Dual-Silk' :
+    (el.includes('coextrusion') && cl.includes('matte')) ? 'Matte Dual' :
+    (el.includes('gradient') && tl.includes('silk')) ? 'Silk Rainbow' :
+    (el.includes('gradient') || cl.includes('rainbow')) ? 'Rainbow' :
+    tl.includes('wood') ? 'Wood PLA' :
+    tl.includes('tpu') ? 'Flexible TPU' :
+    tl.includes('petg') ? 'Outdoor PETG' :
+    tl.includes('silk') ? 'Silk PLA' :
+    cl.includes('matte') ? 'Matte PLA' : ftype;
+
+  return {
+    id: `fil-live-${idx}`,
+    name: displayName,
+    rawColor: color,
+    brand,
+    type: ftype,
+    extrusion: ext,
+    qty,
+    tag: shortTag,
+    categories: buildCategories(color, ftype, ext),
+    specialty,
+    image,
+    swatchBg: makeSwatchBg(color, ftype, ext)
+  };
+}
+
+function parseSheetHtmlRows(htmlText) {
+  const trMatches = htmlText.match(/<tr[^>]*>[\s\S]*?<\/tr>/gi) || [];
+  const items = [];
+  let rowNum = 0;
+
+  for (const tr of trMatches) {
+    const tdMatches = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => m[1]);
+    if (tdMatches.length < 7) continue;
+
+    const firstCellText = cleanVal(stripTags(tdMatches[0]));
+    const brand = cleanVal(stripTags(tdMatches[2]));
+    if (firstCellText === 'PICTURE' || brand === 'BRAND') continue;
+
+    rowNum++;
+    const color = cleanVal(stripTags(tdMatches[3]));
+    const ftype = cleanVal(stripTags(tdMatches[4]));
+    const ext = cleanVal(stripTags(tdMatches[5]));
+    const qty = parseInt(stripTags(tdMatches[6]).replace(/[^0-9]/g, ''), 10) || 0;
+    if (qty <= 0 || !color) continue;
+
+    const imgMatch = tdMatches[0].match(/<img[^>]+src="([^"]+)"/i);
+    const rawImg = imgMatch ? decodeHtmlEntities(imgMatch[1]) : stripTags(tdMatches[0]);
+    items.push(buildFilamentRecord(rowNum, brand, color, ftype, ext, qty, rawImg));
+  }
+  return items;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
 
   try {
+    // 1. Primary Live Path: Fetch Google Sheet htmlview (includes BOTH live rows AND live embedded Column A pictures!)
+    try {
+      const hr = await fetch(SHEET_HTML_URL, {
+        headers: { 'User-Agent': 'NerdyMisfits-InventorySync/2.0' }
+      });
+      if (hr.ok) {
+        const htmlText = await hr.text();
+        if (/<table/i.test(htmlText) && !/accounts\.google\.com/i.test(htmlText)) {
+          const liveHtmlItems = parseSheetHtmlRows(htmlText);
+          if (liveHtmlItems.length > 0) {
+            liveHtmlItems.sort((a, b) => (a.image ? 0 : 1) - (b.image ? 0 : 1) || b.qty - a.qty || a.name.localeCompare(b.name));
+            return res.status(200).json({
+              ok: true,
+              source: 'live_google_sheet_html',
+              sheetId: SHEET_ID,
+              totalColors: liveHtmlItems.length,
+              totalSpools: liveHtmlItems.reduce((s, x) => s + Number(x.qty || 0), 0),
+              totalPhotos: liveHtmlItems.filter((x) => Boolean(x.image)).length,
+              updatedAt: new Date().toISOString(),
+              filaments: liveHtmlItems
+            });
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Secondary Live Path: Fetch Google Sheet CSV + local PHOTO_MAP
     const r = await fetch(SHEET_CSV_URL, {
-      headers: { 'User-Agent': 'NerdyMisfits-InventorySync/1.0' }
+      headers: { 'User-Agent': 'NerdyMisfits-InventorySync/2.0' }
     });
     const text = await r.text();
 
-    // If Google Sheet is still private/restricted, Google returns an HTML login page instead of CSV
+    // If Google Sheet is still private/restricted, Google returns an HTML login page or 401 instead of CSV
     if (!r.ok || text.trim().startsWith('<')) {
       return res.status(200).json({
         ok: true,
@@ -103,6 +219,7 @@ export default async function handler(req, res) {
         sheetId: SHEET_ID,
         totalColors: FALLBACK_CATALOG.length,
         totalSpools: FALLBACK_CATALOG.reduce((s, x) => s + Number(x.qty || 0), 0),
+        totalPhotos: FALLBACK_CATALOG.filter((x) => Boolean(x.image)).length,
         updatedAt: new Date().toISOString(),
         filaments: FALLBACK_CATALOG
       });
@@ -121,49 +238,7 @@ export default async function handler(req, res) {
       const qty = parseInt(String(cols[6] || '').trim(), 10) || 0;
       if (qty <= 0 || !color) continue;
 
-      const keyFull = `${brand}|${color}|${ftype}|${ext}`;
-      const keyShort = `${color}|${ftype}|${ext}`;
-      const image = /^https?:\/\//i.test(picCell)
-        ? picCell
-        : (PHOTO_MAP[keyFull] || PHOTO_MAP[keyShort] || '');
-
-      const displayName = color
-        .split(' ')
-        .map((w) => (['PLA', 'TPU', 'PETG', 'GID'].includes(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
-        .join(' ')
-        .replace(/Glow-in-dark/i, 'Glow-in-Dark')
-        .replace(/\//g, ' / ');
-
-      const cl = color.toLowerCase(), tl = ftype.toLowerCase(), el = ext.toLowerCase();
-      const specialty = el.includes('tri') || cl.includes('glow') || cl.includes('gid') || tl.includes('wood') || tl.includes('tpu') || tl.includes('petg') || tl.includes('diamond') || cl.includes('stardust') || cl.includes('rainbow');
-      const shortTag =
-        (el.includes('tri') && tl.includes('silk')) ? 'Tri-Silk' :
-        (cl.includes('glow') && cl.includes('starry')) ? 'Glow+Sparkle' :
-        (cl.includes('glow') || cl.includes('gid')) ? 'Glow-in-Dark' :
-        (el.includes('coextrusion') && tl.includes('silk')) ? 'Dual-Silk' :
-        (el.includes('coextrusion') && cl.includes('matte')) ? 'Matte Dual' :
-        (el.includes('gradient') && tl.includes('silk')) ? 'Silk Rainbow' :
-        (el.includes('gradient') || cl.includes('rainbow')) ? 'Rainbow' :
-        tl.includes('wood') ? 'Wood PLA' :
-        tl.includes('tpu') ? 'Flexible TPU' :
-        tl.includes('petg') ? 'Outdoor PETG' :
-        tl.includes('silk') ? 'Silk PLA' :
-        cl.includes('matte') ? 'Matte PLA' : ftype;
-
-      liveItems.push({
-        id: `fil-live-${i}`,
-        name: displayName,
-        rawColor: color,
-        brand,
-        type: ftype,
-        extrusion: ext,
-        qty,
-        tag: shortTag,
-        categories: buildCategories(color, ftype, ext),
-        specialty,
-        image,
-        swatchBg: makeSwatchBg(color, ftype, ext)
-      });
+      liveItems.push(buildFilamentRecord(i, brand, color, ftype, ext, qty, picCell));
     }
 
     if (!liveItems.length) {
@@ -173,6 +248,7 @@ export default async function handler(req, res) {
         sheetId: SHEET_ID,
         totalColors: FALLBACK_CATALOG.length,
         totalSpools: FALLBACK_CATALOG.reduce((s, x) => s + Number(x.qty || 0), 0),
+        totalPhotos: FALLBACK_CATALOG.filter((x) => Boolean(x.image)).length,
         updatedAt: new Date().toISOString(),
         filaments: FALLBACK_CATALOG
       });
@@ -182,10 +258,11 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
-      source: 'live_google_sheet',
+      source: 'live_google_sheet_csv',
       sheetId: SHEET_ID,
       totalColors: liveItems.length,
       totalSpools: liveItems.reduce((s, x) => s + Number(x.qty || 0), 0),
+      totalPhotos: liveItems.filter((x) => Boolean(x.image)).length,
       updatedAt: new Date().toISOString(),
       filaments: liveItems
     });
@@ -196,6 +273,7 @@ export default async function handler(req, res) {
       sheetId: SHEET_ID,
       totalColors: FALLBACK_CATALOG.length,
       totalSpools: FALLBACK_CATALOG.reduce((s, x) => s + Number(x.qty || 0), 0),
+      totalPhotos: FALLBACK_CATALOG.filter((x) => Boolean(x.image)).length,
       updatedAt: new Date().toISOString(),
       filaments: FALLBACK_CATALOG
     });

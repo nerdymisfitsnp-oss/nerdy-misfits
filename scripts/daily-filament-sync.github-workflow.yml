@@ -1,0 +1,40 @@
+name: Daily Filament Inventory & Photo Sync
+
+on:
+  schedule:
+    # Runs every day at 6:00 AM EST (11:00 UTC)
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-filaments:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Nerdy Misfits Storefront
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow for Web Image Optimization
+        run: pip install --quiet Pillow
+
+      - name: Sync Live Filament Inventory & Embedded Pictures from Google Sheet
+        run: python scripts/sync-filament-inventory.py
+
+      - name: Commit & Push Updated Inventory & Photos (Auto-Deploys to Vercel)
+        run: |
+          git config user.name "Jarvis Filament Sync Bot"
+          git config user.email "nerdymisfitsnp@gmail.com"
+          git add assets/filaments filament-inventory-data.js api/filament-inventory.js
+          if git diff --cached --quiet; then
+            echo "No filament inventory or photo changes today."
+          else
+            git commit -m "chore(inventory): daily filament stock & photo sync ($(date -u +%Y-%m-%d))"
+            git push origin HEAD:main
+          fi
