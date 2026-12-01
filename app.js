@@ -678,8 +678,9 @@
     title: 'Custom Articulated Dragon',
     color: 'Glitch Lime & Obsidian Silk',
     customColors: '',
-    scale: 'Medium / Display Scale (9"–14")',
-    scaleKey: 'medium',
+    scale: '',
+    scaleKey: '',
+    scaleConfirmed: false,
     finish: 'Live Workshop Filament Selection',
     engrave: '',
     note: '',
@@ -697,16 +698,16 @@
     activeCategory: 'all'
   };
 
-  // 70% Gross Profit Margin Custom Print Pricing Engine:
-  // Retail = Direct Production Cost / (1 - 0.70) = Direct Cost / 0.30
-  const CUSTOM_PRINT_70_MARGIN_RATES = {
-    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 5.99 }, // -> $9 – $14
-    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.99 }, // -> $18 – $28
-    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 7.99 }, // -> $32 – $48
-    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 11.99 } // -> $60 – $105
+  // 40% Gross Profit Margin Custom Print Pricing Engine:
+  // Retail = Direct Production Cost / (1 - 0.40) = Direct Cost / 0.60
+  // Note: Selecting 1 to 4 colors is INCLUDED ($0.00 per-color fee).
+  const CUSTOM_PRINT_40_MARGIN_RATES = {
+    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 5.99 }, // -> $5 – $7
+    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.99 }, // -> $9 – $14
+    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 7.99 }, // -> $16 – $24
+    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 11.99 } // -> $30 – $53
   };
-  const AMS_EXTRA_COLOR_DIRECT_COST = 1.50; // / 0.30 = +$5.00 per extra AMS color (70% margin)
-  const SPECIALTY_FILAMENT_DIRECT_COST = 1.20; // / 0.30 = +$4.00 specialty material premium (70% margin)
+  const SPECIALTY_FILAMENT_DIRECT_COST = 1.20; // / 0.60 = +$2.00 specialty material upgrade (40% margin)
   const C21_SLOT_COLORS = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
   const C21_SLOT_LABELS = ['COLOR 1 • PRIMARY', 'COLOR 2 • SECONDARY', 'COLOR 3 • ACCENT', 'COLOR 4 • DETAIL'];
 
@@ -715,19 +716,97 @@
     : [];
   let filamentSyncSource = 'verified_snapshot';
 
+  function isStep1Complete() {
+    const noteText = (studioState.note || '').trim();
+    return noteText.length >= 3 || Boolean(studioState.photoDataUrl);
+  }
+
+  function isStep2Complete() {
+    return studioState.selectedSlots.filter(Boolean).length >= 1;
+  }
+
+  function isStep3Complete() {
+    return Boolean(studioState.scaleConfirmed && studioState.scaleKey && CUSTOM_PRINT_40_MARGIN_RATES[studioState.scaleKey]);
+  }
+
+  function getMaxUnlockedWizardStep() {
+    if (!isStep1Complete()) return 1;
+    if (!isStep2Complete()) return 2;
+    if (!isStep3Complete()) return 3;
+    return 4;
+  }
+
+  function updateWizardStepLocks() {
+    const s1 = isStep1Complete();
+    const s2 = isStep2Complete();
+    const s3 = isStep3Complete();
+    const maxUnlocked = getMaxUnlockedWizardStep();
+    const cur = studioState.currentStep || 1;
+
+    document.querySelectorAll('.inky-wiz-step-btn').forEach((btn) => {
+      const s = Number(btn.getAttribute('data-step'));
+      const isLocked = s > maxUnlocked;
+      const isDone = (s === 1 && s1) || (s === 2 && s1 && s2) || (s === 3 && s1 && s2 && s3);
+      btn.classList.toggle('locked', isLocked);
+      btn.classList.toggle('active', s === cur);
+      btn.classList.toggle('completed', !isLocked && isDone && s !== cur);
+      btn.setAttribute('aria-disabled', isLocked ? 'true' : 'false');
+      const numEl = btn.querySelector('.inky-wiz-num');
+      if (numEl) {
+        if (isLocked) numEl.textContent = '🔒';
+        else if (isDone && s !== cur) numEl.textContent = '✓';
+        else numEl.textContent = String(s);
+      }
+    });
+
+    const btn1 = document.getElementById('wizNextStep1Btn');
+    const hint1 = document.getElementById('step1GateHint');
+    if (btn1) btn1.classList.toggle('step-locked-btn', !s1);
+    if (hint1) {
+      hint1.textContent = s1
+        ? '✅ Idea ready! Click Next to pick your filament color(s)'
+        : '🔒 Type your print idea or upload a photo to unlock Step 2';
+      hint1.style.color = s1 ? '#34d399' : '#fbbf24';
+    }
+
+    const colorCount = studioState.selectedSlots.filter(Boolean).length;
+    const btn2 = document.getElementById('wizNextStep2Btn');
+    const hint2 = document.getElementById('c21Step2SummaryText');
+    if (btn2) btn2.classList.toggle('step-locked-btn', !s2);
+    if (hint2) {
+      if (s2) {
+        hint2.textContent = `✅ ${colorCount} of 4 Color${colorCount === 1 ? '' : 's'} Picked (No Per-Color Fee) — Step 3 Unlocked!`;
+        hint2.style.color = '#34d399';
+      } else {
+        hint2.textContent = '🔒 Pick at least 1 color to unlock Step 3';
+        hint2.style.color = '#fbbf24';
+      }
+    }
+
+    const btn3 = document.getElementById('wizNextStep3Btn');
+    const hint3 = document.getElementById('step3GateHint');
+    if (btn3) btn3.classList.toggle('step-locked-btn', !s3);
+    if (hint3) {
+      hint3.textContent = s3
+        ? `✅ Size locked: ${studioState.scale} — Step 4 Unlocked!`
+        : '🔒 Select a print size above to unlock Step 4';
+      hint3.style.color = s3 ? '#34d399' : '#fbbf24';
+    }
+  }
+
   function computeCustomPrintEstimate() {
-    const scaleKey = studioState.scaleKey || 'medium';
-    const tier = CUSTOM_PRINT_70_MARGIN_RATES[scaleKey] || CUSTOM_PRINT_70_MARGIN_RATES.medium;
-    const baseLow = Math.round(tier.directLow / 0.30);
-    const baseHigh = Math.round(tier.directHigh / 0.30);
+    const scaleKey = (studioState.scaleConfirmed && studioState.scaleKey) ? studioState.scaleKey : 'medium';
+    const tier = CUSTOM_PRINT_40_MARGIN_RATES[scaleKey] || CUSTOM_PRINT_40_MARGIN_RATES.medium;
+    const baseLow = Math.round(tier.directLow / 0.60);
+    const baseHigh = Math.round(tier.directHigh / 0.60);
 
     const chosen = studioState.selectedSlots.filter(Boolean);
-    const colorCount = Math.max(1, chosen.length);
+    const colorCount = chosen.length;
     const extraColors = Math.max(0, colorCount - 1);
-    const amsFee = Math.round((extraColors * AMS_EXTRA_COLOR_DIRECT_COST) / 0.30);
+    const amsFee = 0; // No $5 per-color fee — up to 4 colors included!
 
     const hasSpecialty = chosen.some((f) => Boolean(f.specialty));
-    const specialtyFee = hasSpecialty ? Math.round(SPECIALTY_FILAMENT_DIRECT_COST / 0.30) : 0;
+    const specialtyFee = hasSpecialty ? Math.round(SPECIALTY_FILAMENT_DIRECT_COST / 0.60) : 0;
 
     const fulf = String(studioState.fulfillment || '🚚 US Shipping');
     const isShipping = fulf.toLowerCase().includes('us shipping') || (fulf.toLowerCase().includes('shipping') && !fulf.toLowerCase().includes('pickup'));
@@ -759,17 +838,28 @@
 
   window.setInkyWizardStep = function (stepNum) {
     const target = Math.max(1, Math.min(4, Number(stepNum) || 1));
+    const maxUnlocked = getMaxUnlockedWizardStep();
+
+    if (target > maxUnlocked) {
+      if (maxUnlocked === 1) {
+        showToast('🔒 Step 1 Required: Describe your print idea (or upload a photo) before moving to Step 2!');
+        document.getElementById('studioNotesInput')?.focus();
+      } else if (maxUnlocked === 2) {
+        showToast('🔒 Step 2 Required: Pick at least 1 live filament color (up to 4 included) before choosing a size!');
+      } else if (maxUnlocked === 3) {
+        showToast('🔒 Step 3 Required: Tap a print size & scale card before viewing your Step 4 estimate!');
+      }
+      if (studioState.currentStep > maxUnlocked) {
+        studioState.currentStep = maxUnlocked;
+      }
+      updateWizardStepLocks();
+      return;
+    }
+
     studioState.currentStep = target;
 
     document.querySelectorAll('.inky-wiz-panel').forEach((p, idx) => {
       p.classList.toggle('active', idx + 1 === target);
-    });
-    document.querySelectorAll('.inky-wiz-step-btn').forEach((btn) => {
-      const s = Number(btn.getAttribute('data-step'));
-      btn.classList.toggle('active', s === target);
-      btn.classList.toggle('completed', s < target);
-      const numEl = btn.querySelector('.inky-wiz-num');
-      if (numEl) numEl.textContent = s < target ? '✓' : String(s);
     });
 
     if (target === 2) {
@@ -807,6 +897,7 @@
     const scaleKey = btn.getAttribute('data-scale-key') || 'medium';
     studioState.scale = chosenScale;
     studioState.scaleKey = scaleKey;
+    studioState.scaleConfirmed = true;
     const sizeInput = document.getElementById('studioSizeSelect');
     if (sizeInput) sizeInput.value = chosenScale;
     updateStudioPreview();
@@ -830,9 +921,6 @@
   window.clearFilamentSlot = function (slotIdx, ev) {
     if (ev) ev.stopPropagation();
     studioState.selectedSlots[slotIdx] = null;
-    if (!studioState.selectedSlots.some(Boolean) && liveFilamentCatalog.length) {
-      studioState.selectedSlots[0] = liveFilamentCatalog[0];
-    }
     renderFilamentSlotDock();
     renderFilamentBentoGrid();
     renderFilamentInspector();
@@ -888,23 +976,22 @@
             </div>
           `;
         }
+        const emptyHint = i === 0 && !studioState.selectedSlots.some(Boolean)
+          ? 'Pick at least 1 color'
+          : 'Optional (Included)';
         return `
           <div class="c21-slot-card ${isActive ? 'active-slot' : ''}" style="border-color:${col}88;" onclick="selectActiveFilamentSlot(${i})">
             <div class="c21-slot-thumb" style="background:${col}18;border:1px dashed ${col};color:${col};font-size:1.15rem;font-weight:900;">+</div>
             <div class="c21-slot-meta">
               <span class="c21-slot-kicker" style="color:${col};">${C21_SLOT_LABELS[i]}</span>
-              <span class="c21-slot-name" style="color:#94a3b8;font-weight:700;">Optional (+$5 AMS)</span>
+              <span class="c21-slot-name" style="color:#94a3b8;font-weight:700;">${emptyHint}</span>
             </div>
           </div>
         `;
       })
       .join('');
 
-    const count = studioState.selectedSlots.filter(Boolean).length;
-    const sumEl = document.getElementById('c21Step2SummaryText');
-    if (sumEl) {
-      sumEl.textContent = `${count} of 4 Color${count === 1 ? '' : 's'} Selected • All Verified In Stock`;
-    }
+    updateWizardStepLocks();
   }
 
   window.renderFilamentBentoGrid = function () {
@@ -989,8 +1076,8 @@
     if (metaEl) metaEl.textContent = `${fil.type} • ${fil.extrusion} • ${fil.tag}`;
     if (noteEl) {
       noteEl.textContent = fil.image
-        ? `Actual spool & 3D-printed sample shown above! Tap any slot below to assign this live workshop filament.${fil.specialty ? ' (+$4 specialty filament finish)' : ''}`
-        : `Verified in-stock workshop filament (${fil.type}, ${fil.extrusion}). Tap any slot below to assign to your custom print!${fil.specialty ? ' (+$4 specialty filament finish)' : ''}`;
+        ? `Actual spool & 3D-printed sample shown above! Tap Set C1–C4 below to assign (1+ color required, up to 4 included at no extra per-color fee).${fil.specialty ? ' (+$2 specialty filament finish)' : ''}`
+        : `Verified in-stock workshop filament (${fil.type}, ${fil.extrusion}). Tap Set C1–C4 below to assign (1+ color required, up to 4 included at no extra per-color fee).${fil.specialty ? ' (+$2 specialty filament finish)' : ''}`;
     }
 
     if (assignRow) {
@@ -1029,8 +1116,7 @@
       }
     } catch (_) {}
 
-    if (liveFilamentCatalog.length && !studioState.selectedSlots[0]) {
-      studioState.selectedSlots[0] = liveFilamentCatalog[0];
+    if (liveFilamentCatalog.length && !studioState.inspectedFilamentId) {
       studioState.inspectedFilamentId = liveFilamentCatalog[0].id;
     }
 
@@ -1145,7 +1231,7 @@
     const prefEl = document.getElementById('studioContactPref');
     const fulfEl = document.getElementById('studioFulfillmentSelect');
 
-    studioState.scale = sizeEl ? sizeEl.value : 'Medium / Display Scale (9"–14")';
+    studioState.scale = sizeEl && sizeEl.value ? sizeEl.value : (studioState.scaleConfirmed ? studioState.scale : '');
     studioState.finish = finishEl ? finishEl.value : 'Live Workshop Filament Selection';
     studioState.customColors = customColorEl ? customColorEl.value.trim() : '';
     studioState.engrave = engraveEl ? engraveEl.value.trim() : '';
@@ -1161,13 +1247,23 @@
       .filter(Boolean);
     const activeColorText = chosenSlots.length
       ? `${chosenSlots.join(' | ')}${studioState.customColors ? ` — Notes: ${studioState.customColors}` : ''}`
-      : (studioState.customColors || studioState.color);
+      : (studioState.customColors || 'Select at least 1 live color in Step 2');
 
     const est = computeCustomPrintEstimate();
 
     const step3Badge = document.getElementById('step3RunningEstimateBadge');
     if (step3Badge) {
-      step3Badge.textContent = `Est. Print: $${est.printLow} – $${est.printHigh} (+ Shipping if mailed)`;
+      if (studioState.scaleConfirmed) {
+        step3Badge.textContent = `Est. Print: $${est.printLow} – $${est.printHigh} (+ Shipping if mailed)`;
+        step3Badge.style.color = '#34d399';
+        step3Badge.style.borderColor = '#34d399';
+        step3Badge.style.background = 'rgba(16,185,129,0.14)';
+      } else {
+        step3Badge.textContent = 'Tap a size below to unlock Step 4';
+        step3Badge.style.color = '#fbbf24';
+        step3Badge.style.borderColor = '#fbbf24';
+        step3Badge.style.background = 'rgba(251,191,36,0.14)';
+      }
     }
 
     const totalEl = document.getElementById('studioEstimateTotalRange');
@@ -1190,11 +1286,14 @@
     const amsLbl = document.getElementById('estLineAmsLabel');
     const amsVal = document.getElementById('estLineAmsVal');
     if (amsLbl) {
-      amsLbl.textContent = est.extraColors > 0
-        ? `🎨 Multi-Color ${est.colorCount}-Spool AMS Setup (+${est.extraColors} Extra Color${est.extraColors > 1 ? 's' : ''})`
-        : '🎨 Single-Color Print (Color 1 Included)';
+      amsLbl.textContent = est.colorCount > 1
+        ? `🎨 Multi-Color Selection (${est.colorCount} of 4 Colors — No Per-Color Fee)`
+        : '🎨 Filament Color Selection (1–4 Colors Included)';
     }
-    if (amsVal) amsVal.textContent = est.amsFee > 0 ? `+$${est.amsFee.toFixed(2)}` : 'Included ($0.00)';
+    if (amsVal) {
+      amsVal.textContent = 'Included ($0.00)';
+      amsVal.style.color = '#34d399';
+    }
 
     const specRow = document.getElementById('estLineSpecialtyRow');
     const specVal = document.getElementById('estLineSpecialtyVal');
@@ -1261,15 +1360,27 @@
 
     const noteNode = document.getElementById('previewNoteText');
     if (noteNode) noteNode.textContent = studioState.note || 'Describe your idea or existing model in Step 1!';
+
+    updateWizardStepLocks();
   };
 
   window.submitCustomQuoteRequest = async function () {
     updateStudioPreview();
 
-    if (!studioState.note && !studioState.photoDataUrl) {
-      showToast('✨ Please describe your custom print idea (or upload a photo) in Step 1 first!');
+    if (!isStep1Complete()) {
+      showToast('🔒 Step 1 Required: Please describe your custom print idea (or upload a photo) first!');
       setInkyWizardStep(1);
       document.getElementById('studioNotesInput')?.focus();
+      return;
+    }
+    if (!isStep2Complete()) {
+      showToast('🔒 Step 2 Required: Please pick at least 1 live filament color (up to 4 included)!');
+      setInkyWizardStep(2);
+      return;
+    }
+    if (!isStep3Complete()) {
+      showToast('🔒 Step 3 Required: Please select a print size & scale card!');
+      setInkyWizardStep(3);
       return;
     }
     if (!studioState.custName || (!studioState.custEmail && !studioState.custPhone)) {
@@ -1283,7 +1394,7 @@
     const btn = document.getElementById('submitCustomQuoteBtn');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span>🎲 Sending Your Custom Estimate &amp; 4-Color Specs to Crit...</span>';
+      btn.innerHTML = '<span>🎲 Sending Your Custom Estimate &amp; Live Color Specs to Crit...</span>';
     }
 
     const quoteId = `QUOTE-${Date.now().toString().slice(-6)}`;
@@ -1299,13 +1410,12 @@
     const quoteImg = studioState.photoDataUrl
       || (primaryFil && primaryFil.image ? `https://www.nerdymisfits.com/${primaryFil.image}` : 'https://www.nerdymisfits.com/assets/crew_crit.png');
 
-    const estSummary = `$${est.grandLow.toFixed(0)}–$${est.grandHigh.toFixed(0)} (70% Margin Base $${est.baseLow}–$${est.baseHigh}` +
-      (est.amsFee ? ` + $${est.amsFee} AMS` : '') +
+    const estSummary = `$${est.grandLow.toFixed(0)}–$${est.grandHigh.toFixed(0)} (40% Margin Base $${est.baseLow}–$${est.baseHigh}` +
       (est.specialtyFee ? ` + $${est.specialtyFee} Specialty` : '') +
       (est.isShipping ? ` + $${est.shipFee.toFixed(2)} USPS Shipping)` : ' + FREE Market Pickup)');
 
     const specParts = [
-      `Est. Quote (70% Margin): ${estSummary}`,
+      `Est. Quote (40% Margin): ${estSummary}`,
       `Size: ${studioState.scale}`,
       `Fulfillment: ${studioState.fulfillment}`,
       `Live Filaments: ${colorSummary}`

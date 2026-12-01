@@ -2813,6 +2813,23 @@ img {
   color: #e2e8f0;
 }
 
+.inky-wiz-step-btn.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.inky-wiz-step-btn.locked:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #94a3b8;
+}
+
+.inky-wiz-btn-next.step-locked-btn {
+  opacity: 0.55;
+  filter: grayscale(0.45);
+  box-shadow: none;
+}
+
 .inky-wiz-num {
   width: 28px;
   height: 28px;

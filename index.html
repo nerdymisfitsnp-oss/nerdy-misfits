@@ -794,22 +794,22 @@
               <span class="inky-wiz-label">Idea &amp; Photo</span>
             </div>
           </button>
-          <button type="button" class="inky-wiz-step-btn" data-step="2" onclick="setInkyWizardStep(2)">
-            <span class="inky-wiz-num" id="wizNum2">2</span>
+          <button type="button" class="inky-wiz-step-btn locked" data-step="2" onclick="setInkyWizardStep(2)">
+            <span class="inky-wiz-num" id="wizNum2">🔒</span>
             <div>
               <span class="inky-wiz-kicker">Step 2</span>
-              <span class="inky-wiz-label">4 Live Colors</span>
+              <span class="inky-wiz-label">Pick Colors (1–4)</span>
             </div>
           </button>
-          <button type="button" class="inky-wiz-step-btn" data-step="3" onclick="setInkyWizardStep(3)">
-            <span class="inky-wiz-num" id="wizNum3">3</span>
+          <button type="button" class="inky-wiz-step-btn locked" data-step="3" onclick="setInkyWizardStep(3)">
+            <span class="inky-wiz-num" id="wizNum3">🔒</span>
             <div>
               <span class="inky-wiz-kicker">Step 3</span>
               <span class="inky-wiz-label">Size &amp; Scale</span>
             </div>
           </button>
-          <button type="button" class="inky-wiz-step-btn" data-step="4" onclick="setInkyWizardStep(4)">
-            <span class="inky-wiz-num" id="wizNum4">4</span>
+          <button type="button" class="inky-wiz-step-btn locked" data-step="4" onclick="setInkyWizardStep(4)">
+            <span class="inky-wiz-num" id="wizNum4">🔒</span>
             <div>
               <span class="inky-wiz-kicker">Step 4</span>
               <span class="inky-wiz-label">Est. Price &amp; Info</span>
@@ -919,9 +919,9 @@
             </div>
 
             <div class="inky-wiz-nav">
-              <span style="font-size:0.8rem;color:#94a3b8;">Selected Project: <strong id="step1SelectedLabel" style="color:#fff;">Custom Articulated Dragon</strong></span>
-              <button type="button" class="inky-wiz-btn-next" onclick="setInkyWizardStep(2)">
-                Next: Step 2 — Pick Up to 4 Live Colors →
+              <span id="step1GateHint" style="font-size:0.8rem;color:#fbbf24;">🔒 Describe your idea or upload a photo above to unlock Step 2</span>
+              <button type="button" id="wizNextStep1Btn" class="inky-wiz-btn-next step-locked-btn" onclick="setInkyWizardStep(2)">
+                Next: Step 2 — Pick Colors (1–4) →
               </button>
             </div>
           </div>
@@ -935,10 +935,10 @@
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
               <div>
                 <h3 style="font-family:var(--font-display);font-size:1.3rem;font-weight:900;color:#6ee7b7;margin-bottom:2px;">
-                  2. Live 4-Color Filament Studio (Real Workshop Inventory)
+                  2. Live Filament Color Studio (Real Workshop Inventory)
                 </h3>
                 <p style="font-size:0.82rem;color:#cbd5e1;">
-                  Tap any in-stock spool to inspect the actual printed sample, then assign up to <strong>4 colors</strong> (Color 1 included; extra AMS colors +$5 each).
+                  Tap any in-stock spool to inspect the actual printed sample, then pick <strong>at least 1 color</strong> (up to 4 colors included — no per-color fee!).
                 </p>
               </div>
               <span id="c21InventoryStatusPill" style="font-family:var(--font-mono);font-size:0.72rem;font-weight:900;color:#34d399;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.45);padding:5px 12px;border-radius:999px;">
@@ -1010,8 +1010,8 @@
 
             <div class="inky-wiz-nav">
               <button type="button" class="inky-wiz-btn-back" onclick="setInkyWizardStep(1)">← Back to Idea</button>
-              <span id="c21Step2SummaryText" style="font-size:0.82rem;color:#a7f3d0;font-weight:700;">1 of 4 Colors Selected (In Stock)</span>
-              <button type="button" class="inky-wiz-btn-next" onclick="setInkyWizardStep(3)">
+              <span id="c21Step2SummaryText" style="font-size:0.82rem;color:#fbbf24;font-weight:700;">🔒 Pick at least 1 color to unlock Step 3</span>
+              <button type="button" id="wizNextStep2Btn" class="inky-wiz-btn-next step-locked-btn" onclick="setInkyWizardStep(3)">
                 Next: Step 3 — Size &amp; Scale →
               </button>
             </div>
@@ -1019,7 +1019,7 @@
         </div>
 
         <!-- ================================================================
-             STEP 3: PICK A SIZE & VISUAL SCALE (WITH 70% MARGIN BASE RANGES)
+             STEP 3: PICK A SIZE & VISUAL SCALE (WITH 40% MARGIN BASE RANGES)
              ================================================================ -->
         <div class="inky-wiz-panel" id="inkyWizPanel3">
           <div class="c21-liquid-panel">
@@ -1032,8 +1032,8 @@
                   Choose your display scale below—your instant price estimate updates live on Step 4!
                 </p>
               </div>
-              <span id="step3RunningEstimateBadge" style="font-family:var(--font-mono);font-size:0.78rem;font-weight:900;color:#34d399;background:rgba(16,185,129,0.16);border:1px solid #34d399;padding:6px 14px;border-radius:999px;">
-                Est. Print: $32 – $48
+              <span id="step3RunningEstimateBadge" style="font-family:var(--font-mono);font-size:0.78rem;font-weight:900;color:#fbbf24;background:rgba(251,191,36,0.14);border:1px solid #fbbf24;padding:6px 14px;border-radius:999px;">
+                Tap a size below to unlock Step 4
               </span>
             </div>
 
@@ -1042,32 +1042,32 @@
                 <span style="font-size:1.5rem;line-height:1;">🦎</span>
                 <strong style="font-size:0.9rem;color:var(--neon-green);">Mini (2&quot;–4&quot;)</strong>
                 <span style="font-size:0.73rem;color:var(--text-secondary);line-height:1.35;">Pocket fidgets, hatchlings, keychains &amp; tabletop minis</span>
-                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $9 – $14</strong>
+                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $5 – $7</strong>
               </button>
 
               <button type="button" class="duo-scale-card" data-scale="Small / Standard Scale (5&quot;–8&quot;)" data-scale-key="small" onclick="selectStudioScale(this)">
                 <span style="font-size:1.95rem;line-height:1;">🦖</span>
                 <strong style="font-size:0.9rem;color:var(--neon-cyan);">Small (5&quot;–8&quot;)</strong>
                 <span style="font-size:0.73rem;color:var(--text-secondary);line-height:1.35;">Critters, bookshelf signs, coasters &amp; desk gifts</span>
-                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $18 – $28</strong>
+                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $9 – $14</strong>
               </button>
 
-              <button type="button" class="duo-scale-card active" data-scale="Medium / Display Scale (9&quot;–14&quot;)" data-scale-key="medium" onclick="selectStudioScale(this)">
+              <button type="button" class="duo-scale-card" data-scale="Medium / Display Scale (9&quot;–14&quot;)" data-scale-key="medium" onclick="selectStudioScale(this)">
                 <span style="font-size:2.4rem;line-height:1;">🐉</span>
                 <strong style="font-size:0.9rem;color:var(--neon-volt);">Medium (9&quot;–14&quot;)</strong>
                 <span style="font-size:0.73rem;color:#e2e8f0;line-height:1.35;">Standard dragons, dice towers, LED lamps &amp; wall art</span>
-                <strong style="font-family:var(--font-mono);font-size:0.8rem;color:var(--neon-volt);margin-top:6px;">Est. Base: $32 – $48</strong>
+                <strong style="font-family:var(--font-mono);font-size:0.8rem;color:var(--neon-volt);margin-top:6px;">Est. Base: $16 – $24</strong>
               </button>
 
               <button type="button" class="duo-scale-card" data-scale="Large / XL Statement Size (15&quot;–24&quot;+)" data-scale-key="large" onclick="selectStudioScale(this)">
                 <span style="font-size:2.9rem;line-height:1;">🔥</span>
                 <strong style="font-size:0.9rem;color:var(--neon-pink);">Large XL (15&quot;–24&quot;+)</strong>
                 <span style="font-size:0.73rem;color:var(--text-secondary);line-height:1.35;">Giant full-desk boss dragons &amp; statement builds</span>
-                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $60 – $105</strong>
+                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $30 – $53</strong>
               </button>
             </div>
 
-            <input type="hidden" id="studioSizeSelect" value="Medium / Display Scale (9&quot;–14&quot;)" />
+            <input type="hidden" id="studioSizeSelect" value="" />
             <input type="hidden" id="studioFinishSelect" value="Live Workshop Filament Selection" />
 
             <div style="margin-top:14px;">
@@ -1085,7 +1085,8 @@
 
             <div class="inky-wiz-nav">
               <button type="button" class="inky-wiz-btn-back" onclick="setInkyWizardStep(2)">← Back to Colors</button>
-              <button type="button" class="inky-wiz-btn-next" style="background:linear-gradient(90deg,#ccff00,#39ff14);color:#050805;" onclick="setInkyWizardStep(4)">
+              <span id="step3GateHint" style="font-size:0.8rem;color:#fbbf24;font-weight:700;">🔒 Select a print size above to unlock Step 4</span>
+              <button type="button" id="wizNextStep3Btn" class="inky-wiz-btn-next step-locked-btn" style="background:linear-gradient(90deg,#ccff00,#39ff14);color:#050805;" onclick="setInkyWizardStep(4)">
                 Next: Step 4 — See Estimated Price &amp; Info →
               </button>
             </div>
@@ -1093,7 +1094,7 @@
         </div>
 
         <!-- ================================================================
-             STEP 4: ESTIMATED PRICE (70% MARGIN + SHIPPING) & CUSTOMER INFO
+             STEP 4: ESTIMATED PRICE (40% MARGIN + SHIPPING) & CUSTOMER INFO
              ================================================================ -->
         <div class="inky-wiz-panel" id="inkyWizPanel4">
           <div class="inky-step4-grid">
@@ -1112,11 +1113,11 @@
                 <div class="inky-est-hero">
                   <div>
                     <div style="font-family:var(--font-mono);font-size:0.68rem;font-weight:900;color:#a7f3d0;letter-spacing:0.08em;">ESTIMATED TOTAL (INCL. FULFILLMENT)</div>
-                    <div class="inky-est-price-big" id="studioEstimateTotalRange">$32 – $48</div>
+                    <div class="inky-est-price-big" id="studioEstimateTotalRange">$16 – $24</div>
                     <div style="font-size:0.76rem;color:#cbd5e1;margin-top:3px;">Final exact quote confirmed personally by Crit before printing</div>
                   </div>
                   <div style="text-align:right;font-size:0.78rem;font-weight:800;">
-                    <div id="studioEstimateBonusBadge" style="color:#fde047;">🐉 $25+ Bonus Eligible!</div>
+                    <div id="studioEstimateBonusBadge" style="color:#fde047;">🐉 $25+ Unlocks Free Hatchling!</div>
                     <div style="color:#6ee7b7;font-size:0.72rem;margin-top:2px;">Free Mystery Hatchling</div>
                   </div>
                 </div>
@@ -1124,15 +1125,15 @@
                 <div class="inky-est-breakdown">
                   <div class="inky-est-row">
                     <span id="estLineBaseLabel" style="color:#cbd5e1;">🐉 Medium Custom Print (9&quot;–14&quot;)</span>
-                    <strong id="estLineBaseVal" style="color:#ffffff;">$32 – $48</strong>
+                    <strong id="estLineBaseVal" style="color:#ffffff;">$16 – $24</strong>
                   </div>
                   <div class="inky-est-row" id="estLineAmsRow">
-                    <span id="estLineAmsLabel" style="color:#cbd5e1;">🎨 Multi-Color AMS Setup (Color 1 Included)</span>
-                    <strong id="estLineAmsVal" style="color:#00e5ff;">$0.00</strong>
+                    <span id="estLineAmsLabel" style="color:#cbd5e1;">🎨 Multi-Color Filament Selection (Up to 4 Colors Included)</span>
+                    <strong id="estLineAmsVal" style="color:#34d399;">Included ($0.00)</strong>
                   </div>
                   <div class="inky-est-row" id="estLineSpecialtyRow">
                     <span id="estLineSpecialtyLabel" style="color:#cbd5e1;">✨ Specialty Filament Upgrade (Tri-Silk / Glow / Wood / TPU)</span>
-                    <strong id="estLineSpecialtyVal" style="color:#c084fc;">+$4.00</strong>
+                    <strong id="estLineSpecialtyVal" style="color:#c084fc;">+$2.00</strong>
                   </div>
                   <div class="inky-est-row" style="padding-top:7px;border-top:1px solid rgba(255,255,255,0.12);">
                     <span id="estLineShipLabel" style="color:#cbd5e1;">🚚 Estimated Shipping / Market Pickup</span>
