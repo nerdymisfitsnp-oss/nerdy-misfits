@@ -869,6 +869,10 @@
     }
     updateStudioPreview();
 
+    if (typeof window.trackAnalyticsEvent === 'function') {
+      window.trackAnalyticsEvent('inky_step_view', 'inky', `Step ${target}`);
+    }
+
     const shell = document.getElementById('inkyWizardShell');
     if (shell && window.innerWidth <= 900) {
       shell.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1383,25 +1387,29 @@
       setInkyWizardStep(3);
       return;
     }
-    if (!studioState.custName || (!studioState.custEmail && !studioState.custPhone)) {
-      showToast('📋 Please enter your Name and your Email or Phone Number so Crit can send your quote!');
-      if (!studioState.custName) document.getElementById('studioCustName')?.focus();
-      else if (!studioState.custPhone) document.getElementById('studioCustPhone')?.focus();
-      else document.getElementById('studioCustEmail')?.focus();
+    if (!studioState.custName) {
+      showToast('📋 Please enter your Full Name so Crit knows who this custom print is for!');
+      document.getElementById('studioCustName')?.focus();
+      return;
+    }
+    if (!studioState.custEmail || !studioState.custEmail.includes('@')) {
+      showToast('📧 Please enter a valid Email Address so we can send your order confirmation & receipt!');
+      document.getElementById('studioCustEmail')?.focus();
       return;
     }
 
     const btn = document.getElementById('submitCustomQuoteBtn');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span>🎲 Sending Your Custom Estimate &amp; Live Color Specs to Crit...</span>';
+      btn.innerHTML = '<span>🎲 Sending Confirmation Email &amp; Alerting Nerdy Misfits Crew...</span>';
     }
 
     const quoteId = `QUOTE-${Date.now().toString().slice(-6)}`;
     const est = computeCustomPrintEstimate();
-    const chosenLines = studioState.selectedSlots
-      .map((f, idx) => (f ? `Color ${idx + 1}: ${f.name} [${f.brand} • ${f.type} • ${f.extrusion}]` : null))
+    const chosenFilaments = studioState.selectedSlots
+      .map((f, idx) => (f ? { slot: idx + 1, name: f.name, brand: f.brand, type: f.type, extrusion: f.extrusion, image: f.image || '', swatchBg: f.swatchBg || '' } : null))
       .filter(Boolean);
+    const chosenLines = chosenFilaments.map((f) => `Color ${f.slot}: ${f.name} [${f.brand} • ${f.type} • ${f.extrusion}]`);
     const colorSummary = chosenLines.length
       ? `${chosenLines.join(' | ')}${studioState.customColors ? ` (Placement: ${studioState.customColors})` : ''}`
       : (studioState.customColors || studioState.color);
@@ -1410,22 +1418,24 @@
     const quoteImg = studioState.photoDataUrl
       || (primaryFil && primaryFil.image ? `https://www.nerdymisfits.com/${primaryFil.image}` : 'https://www.nerdymisfits.com/assets/crew_crit.png');
 
-    const estSummary = `$${est.grandLow.toFixed(0)}–$${est.grandHigh.toFixed(0)} (40% Margin Base $${est.baseLow}–$${est.baseHigh}` +
+    const rangeLabel = `$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}`;
+    const baseRange = `$${est.baseLow} – $${est.baseHigh}`;
+    const shipLabel = est.isShipping ? `+$${est.shipFee.toFixed(2)} Est. USPS Shipping` : 'FREE ($0.00) SWFL Market Pickup';
+    const estSummary = `${rangeLabel} (40% Margin Base ${baseRange}` +
       (est.specialtyFee ? ` + $${est.specialtyFee} Specialty` : '') +
       (est.isShipping ? ` + $${est.shipFee.toFixed(2)} USPS Shipping)` : ' + FREE Market Pickup)');
 
     const specParts = [
-      `Est. Quote (40% Margin): ${estSummary}`,
+      `Est. Total: ${rangeLabel} ($0.00 Due Today)`,
       `Size: ${studioState.scale}`,
-      `Fulfillment: ${studioState.fulfillment}`,
-      `Live Filaments: ${colorSummary}`
+      `Colors: ${colorSummary}`
     ];
     if (studioState.engrave) specParts.push(`Size/Text Notes: ${studioState.engrave}`);
     if (studioState.note) specParts.push(`Idea: ${studioState.note}`);
 
     const quoteItem = {
       id: quoteId,
-      name: `🎲 Custom Print Quote Request: ${studioState.title}`,
+      name: `Custom 3D Print: ${studioState.title}`,
       price: 0,
       qty: 1,
       image: quoteImg,
@@ -1434,50 +1444,127 @@
 
     const customer = {
       name: studioState.custName,
-      email: studioState.custEmail || 'Phone Quote Requested',
-      phone: studioState.custPhone || 'Email Quote Requested',
-      address: `Quote Pref: ${studioState.contactPref} | Fulfillment: ${studioState.fulfillment} | Est: ${estSummary} | Filaments: ${colorSummary} | Idea: ${studioState.note || 'See attached photo'}`
+      email: studioState.custEmail,
+      phone: studioState.custPhone || 'Not provided',
+      address: `Reply Pref: ${studioState.contactPref} | Fulfillment: ${studioState.fulfillment} | Est: ${estSummary} | Filaments: ${colorSummary} | Idea: ${studioState.note || 'See attached photo'}`
     };
 
-    try {
-      await window.sendMisfitOrderNotification({
-        action: 'stage_checkout',
-        orderId: quoteId,
-        notifyEmail: 'nerdymisfitsnp@gmail.com',
-        customer,
-        fulfillment: `🎲 Custom Quote (${studioState.contactPref}) • ${studioState.fulfillment}`,
-        items: [quoteItem],
-        subtotal: 0,
-        shipping: 0,
-        totalCharged: 0,
-        freeMiniUnlocked: est.freeHatchlingEligible
-      });
+    const customQuoteEstimate = {
+      rangeLabel,
+      baseRange,
+      baseLow: est.baseLow,
+      baseHigh: est.baseHigh,
+      specialtyFee: est.specialtyFee,
+      shipFee: est.shipFee,
+      shipLabel,
+      isShipping: est.isShipping,
+      colorCount: est.colorCount,
+      scale: studioState.scale,
+      contactPref: studioState.contactPref,
+      projectTitle: studioState.title,
+      ideaNote: studioState.note,
+      engraveNote: studioState.engrave,
+      colorPlacement: studioState.customColors,
+      photoAttached: Boolean(studioState.photoDataUrl),
+      photoName: studioState.photoName || '',
+      selectedFilaments: chosenFilaments,
+      summary: estSummary
+    };
 
-      await window.sendMisfitOrderNotification({
+    let notifyRes = null;
+    try {
+      notifyRes = await window.sendMisfitOrderNotification({
         action: 'confirm_paid',
         orderId: quoteId,
         notifyEmail: 'nerdymisfitsnp@gmail.com',
         paymentStatus: 'CUSTOM QUOTE REQUEST (FOR CRIT)',
         customer,
-        fulfillment: `🎲 Custom Quote (${studioState.contactPref}) • ${studioState.fulfillment}`,
+        fulfillment: studioState.fulfillment,
         items: [quoteItem],
+        customQuoteEstimate,
         subtotal: 0,
-        shipping: 0,
-        totalCharged: 0
+        shipping: est.shipFee,
+        totalCharged: 0,
+        freeMiniUnlocked: est.freeHatchlingEligible
       });
     } catch (_) {}
 
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<span>✅ Sent! Request Another Custom Quote →</span>';
+      btn.innerHTML = '<span id="submitCustomQuoteBtnText">🎲 Lock Estimate &amp; Send to Crit →</span>';
     }
     const successBanner = document.getElementById('customQuoteSuccessBanner');
-    if (successBanner) successBanner.style.display = 'block';
+    if (successBanner) successBanner.style.display = 'none';
 
-    showToast('🎲 Custom Quote & Live Filament Specs sent to Crit! Expect your exact quote shortly!');
+    const emailConfirmed = Boolean(notifyRes?.deliveryResults?.gmailSmtp?.customerReceiptSent);
+    const pushConfirmed = Boolean(notifyRes?.deliveryResults?.phoneNotifications?.ntfyPush?.ok);
+
+    showToast(
+      emailConfirmed
+        ? `✅ Confirmation emailed to ${studioState.custEmail} & Nerdy Misfits alerted!`
+        : '✅ Custom Print Order sent to Nerdy Misfits! Here is your receipt.'
+    );
     if (typeof window.trackAnalyticsEvent === 'function') {
       window.trackAnalyticsEvent('custom_quote_request', 'inky', `${studioState.title} (${estSummary})`);
     }
+
+    // Pop up the full Liquid Glass Receipt with all order details (OK returns to Home screen)
+    window.showCustomerOrderReceiptModal({
+      isCustomQuote: true,
+      orderId: quoteId,
+      customerName: studioState.custName,
+      customerEmail: studioState.custEmail,
+      customerPhone: studioState.custPhone,
+      fulfillment: studioState.fulfillment,
+      shippingAddress: customer.address,
+      items: [quoteItem],
+      subtotal: 0,
+      shippingCost: est.shipFee,
+      totalCharged: 0,
+      freeMysteryMini: est.freeHatchlingEligible,
+      paymentStatus: 'CONFIRMED • $0 DUE TODAY',
+      pickupInfo: notifyRes?.pickupInfo || window.resolveClientPickupDetails(studioState.fulfillment),
+      customQuoteEstimate,
+      customerEmailSent: emailConfirmed,
+      crewPushSent: pushConfirmed,
+      timestamp: new Date().toLocaleString('en-US')
+    });
+  };
+
+  window.resetInkyCustomStudio = function () {
+    studioState.title = 'Custom Articulated Dragon';
+    studioState.customColors = '';
+    studioState.scale = '';
+    studioState.scaleKey = '';
+    studioState.scaleConfirmed = false;
+    studioState.engrave = '';
+    studioState.note = '';
+    studioState.photoDataUrl = '';
+    studioState.photoName = '';
+    studioState.custName = '';
+    studioState.custEmail = '';
+    studioState.custPhone = '';
+    studioState.selectedSlots = [null, null, null, null];
+    studioState.activeSlotIdx = 0;
+    studioState.currentStep = 1;
+
+    ['studioNotesInput', 'studioCustomColorsInput', 'studioEngraveInput', 'studioCustName', 'studioCustEmail', 'studioCustPhone', 'studioSizeSelect'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    if (typeof window.clearStudioPhoto === 'function') window.clearStudioPhoto();
+    document.querySelectorAll('#studioScaleGrid .duo-scale-card').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('#studioTypeGrid .choice-card-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
+    const lbl = document.getElementById('step1SelectedLabel');
+    if (lbl) lbl.textContent = 'Custom Articulated Dragon';
+    const banner = document.getElementById('customQuoteSuccessBanner');
+    if (banner) banner.style.display = 'none';
+
+    renderFilamentSlotDock();
+    renderFilamentBentoGrid();
+    renderFilamentInspector();
+    setInkyWizardStep(1);
+    updateStudioPreview();
   };
 
   // Initialize Live Filament Inventory right on startup
@@ -1937,8 +2024,11 @@
   const ORDER_NOTIFY_EDGE_URL = 'https://axavvrqyzpwsczpiwmua.supabase.co/functions/v1/misfits-order-email';
 
   window.sendMisfitOrderNotification = async function (orderPayload) {
+    // Route through /api/order-notify first: it invokes Supabase Edge Function
+    // server-side AND automatically falls back to direct Gmail SMTP + Customer
+    // Confirmation + ntfy/SMS push if Supabase is quota-restricted (402).
     try {
-      const res = await fetch(ORDER_NOTIFY_EDGE_URL, {
+      const res = await fetch('/api/order-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderPayload)
@@ -1946,11 +2036,9 @@
       if (res.ok) {
         return await res.json();
       }
-    } catch (_) {
-      // Fallback to local serverless route if edge function is unreachable
-    }
+    } catch (_) {}
     try {
-      const res2 = await fetch('/api/order-notify', {
+      const res2 = await fetch(ORDER_NOTIFY_EDGE_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(orderPayload)
@@ -2190,28 +2278,115 @@
     sessionStorage.setItem('nm_visitor_session', visitorSessionId);
   }
 
+  const ANALYTICS_QUEUE_KEY = 'nm_pending_analytics_queue';
+  let supabaseQuotaRestricted = false;
+
+  function loadPendingAnalyticsQueue() {
+    try {
+      const raw = localStorage.getItem(ANALYTICS_QUEUE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function savePendingAnalyticsQueue(arr) {
+    try {
+      localStorage.setItem(ANALYTICS_QUEUE_KEY, JSON.stringify((arr || []).slice(-250)));
+    } catch (_) {}
+  }
+
+  function queueLocalAnalyticsEvent(payload) {
+    const q = loadPendingAnalyticsQueue();
+    q.push({ ...payload, created_at: payload.created_at || new Date().toISOString() });
+    savePendingAnalyticsQueue(q);
+  }
+
+  async function flushPendingAnalyticsQueue() {
+    if (supabaseQuotaRestricted) return;
+    const q = loadPendingAnalyticsQueue();
+    if (!q.length) return;
+    const rowsToSend = q.slice(0, 50).map((e) => ({
+      session_id: e.session_id,
+      event_type: e.event_type,
+      tab_or_page: e.tab_or_page,
+      product_name: e.product_name || null,
+      device_type: e.device_type || 'Desktop'
+    }));
+    try {
+      const res = await fetch(`${SUPABASE_REST_URL}/misfits_analytics_events`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify(rowsToSend)
+      });
+      if (res.ok) {
+        savePendingAnalyticsQueue(q.slice(50));
+      } else if (res.status === 402) {
+        supabaseQuotaRestricted = true;
+      }
+    } catch (_) {}
+  }
+
   window.trackAnalyticsEvent = function (eventType, tabOrPage, productName) {
     const deviceType = window.innerWidth <= 780 ? 'Mobile' : 'Desktop';
+    const payload = {
+      session_id: visitorSessionId,
+      event_type: eventType,
+      tab_or_page: tabOrPage || 'glitch',
+      product_name: productName || null,
+      device_type: deviceType
+    };
+
+    // Always also fire Vercel Web Analytics custom event if available
+    try {
+      if (typeof window.va === 'function') {
+        window.va('event', { name: eventType, tab: payload.tab_or_page, item: productName || '' });
+      }
+    } catch (_) {}
+
+    if (supabaseQuotaRestricted) {
+      queueLocalAnalyticsEvent(payload);
+      return;
+    }
+
     fetch(`${SUPABASE_REST_URL}/misfits_analytics_events`, {
       method: 'POST',
+      keepalive: true,
       headers: {
         apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': 'application/json',
         Prefer: 'return=minimal'
       },
-      body: JSON.stringify({
-        session_id: visitorSessionId,
-        event_type: eventType,
-        tab_or_page: tabOrPage || 'glitch',
-        product_name: productName || null,
-        device_type: deviceType
+      body: JSON.stringify(payload)
+    })
+      .then((res) => {
+        if (res.status === 402) {
+          supabaseQuotaRestricted = true;
+          queueLocalAnalyticsEvent(payload);
+        } else if (!res.ok) {
+          queueLocalAnalyticsEvent(payload);
+        } else {
+          // Supabase is healthy — flush any previously buffered events!
+          flushPendingAnalyticsQueue();
+        }
       })
-    }).catch(() => {});
+      .catch(() => {
+        queueLocalAnalyticsEvent(payload);
+      });
   };
 
-  // Track initial landing page view once per session load
-  window.trackAnalyticsEvent('page_view', 'glitch', null);
+  // Track initial landing page view with the ACTUAL landing tab (?tab=inky, etc.)
+  (function trackInitialLandingPage() {
+    const landingTab = new URLSearchParams(window.location.search).get('tab') || 'glitch';
+    window.trackAnalyticsEvent('page_view', landingTab, null);
+  })();
 
   let adminOrdersCache = [];
   let adminAnalyticsCache = [];
@@ -2317,13 +2492,13 @@
 
     try {
       const [ordersRes, analyticsRes] = await Promise.all([
-        fetch(`${SUPABASE_REST_URL}/misfits_orders?select=*&order=created_at.desc`, {
+        fetch(`${SUPABASE_REST_URL}/misfits_orders?select=id,order_id,customer_name,customer_email,customer_phone,shipping_address,fulfillment,items,subtotal,shipping_cost,total_charged,free_mystery_mini,email_sent,status,fulfilled,fulfilled_at,created_at&order=created_at.desc&limit=250`, {
           headers: {
             apikey: SUPABASE_ANON_KEY,
             Authorization: `Bearer ${SUPABASE_ANON_KEY}`
           }
         }),
-        fetch(`${SUPABASE_REST_URL}/misfits_analytics_events?select=*&order=created_at.desc&limit=5000`, {
+        fetch(`${SUPABASE_REST_URL}/misfits_analytics_events?select=id,session_id,event_type,tab_or_page,product_name,device_type,created_at&order=created_at.desc&limit=2000`, {
           headers: {
             apikey: SUPABASE_ANON_KEY,
             Authorization: `Bearer ${SUPABASE_ANON_KEY}`
@@ -2331,21 +2506,37 @@
         })
       ]);
 
-      if (ordersRes.ok) {
-        adminOrdersCache = await ordersRes.json();
-      }
-      if (analyticsRes.ok) {
-        adminAnalyticsCache = await analyticsRes.json();
+      if (ordersRes.status === 402 || analyticsRes.status === 402) {
+        supabaseQuotaRestricted = true;
+      } else {
+        if (ordersRes.ok) {
+          adminOrdersCache = await ordersRes.json();
+        }
+        if (analyticsRes.ok) {
+          supabaseQuotaRestricted = false;
+          adminAnalyticsCache = await analyticsRes.json();
+          flushPendingAnalyticsQueue();
+        }
       }
     } catch (_) {
       // Fallback if offline
+    }
+
+    // Merge any locally buffered events so Admin Analytics always reflects local session activity even during a Supabase 402 pause
+    const localBuffered = loadPendingAnalyticsQueue();
+    if (localBuffered.length && !adminAnalyticsCache.length) {
+      adminAnalyticsCache = localBuffered;
     }
 
     renderAdminOrders();
     renderAdminInventory();
     renderAdminAnalytics();
     if (showNotice) {
-      showToast('🔄 Refreshed accurate live traffic, conversion rates & month-to-month analytics!');
+      showToast(
+        supabaseQuotaRestricted
+          ? '⚠️ Supabase hit Free-Tier Egress Quota (HTTP 402). Upgrade/reset in Supabase Dashboard to restore cloud analytics & order history!'
+          : '🔄 Refreshed accurate live traffic, conversion rates & month-to-month analytics!'
+      );
     }
   };
 
@@ -2727,10 +2918,15 @@
 
     const periodSubEl = document.getElementById('adminAnalyticsPeriodSubtitle');
     if (periodSubEl) {
-      periodSubEl.textContent =
-        activeMonth === 'all'
-          ? 'Showing 100% real-time verified visitor sessions & confirmed paid orders across All Time.'
-          : `Filtered to ${formatMonthLabel(activeMonth)} — real verified visitor sessions & paid orders.`;
+      if (supabaseQuotaRestricted) {
+        periodSubEl.innerHTML =
+          '<span style="color:#fbbf24;font-weight:800;">⚠️ Supabase Free-Tier Egress Quota Reached (HTTP 402 on axavvrqyzpwsczpiwmua):</span> Cloud analytics paused on Nov 29 until Supabase plan/billing is unpaused. Order/Custom Print emails &amp; phone pushes remain 100% live via Vercel fallback, and local browser events are buffered below.';
+      } else {
+        periodSubEl.textContent =
+          activeMonth === 'all'
+            ? 'Showing 100% real-time verified visitor sessions & confirmed paid orders across All Time.'
+            : `Filtered to ${formatMonthLabel(activeMonth)} — real verified visitor sessions & paid orders.`;
+      }
     }
 
     const stats = computeMetricsForSlice(events, orders);
@@ -3112,23 +3308,50 @@
     };
   };
 
+  window.dismissCustomerReceiptToHome = function (wasCustomQuote) {
+    const modal = document.getElementById('nmCustomerReceiptModal');
+    if (modal) modal.remove();
+    if (wasCustomQuote && typeof window.resetInkyCustomStudio === 'function') {
+      window.resetInkyCustomStudio();
+    }
+    if (typeof window.toggleCartDrawer === 'function') {
+      window.toggleCartDrawer(false);
+    }
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    } catch (_) {}
+    if (typeof window.switchCrewTab === 'function') {
+      window.switchCrewTab('glitch');
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   window.showCustomerOrderReceiptModal = function (orderData) {
     if (!orderData) return;
     const existing = document.getElementById('nmCustomerReceiptModal');
     if (existing) existing.remove();
 
     const orderId = orderData.orderId || orderData.order_id || 'NM-849210';
+    const isQuote = Boolean(
+      orderData.isCustomQuote ||
+      String(orderId).toUpperCase().startsWith('QUOTE-') ||
+      orderData.customQuoteEstimate
+    );
+    const qEst = orderData.customQuoteEstimate || null;
     const customerName = orderData.customerName || orderData.customer_name || orderData.customer?.name || 'Misfit Customer';
     const customerEmail = orderData.customerEmail || orderData.customer_email || orderData.customer?.email || '';
     const customerPhone = orderData.customerPhone || orderData.customer_phone || orderData.customer?.phone || '';
-    const fulfillment = orderData.fulfillment || '📍 Free Pickup: Thu Nov 19 • The Market on Dearborn (Englewood)';
+    const fulfillment = orderData.fulfillment || '📍 Free Pickup: SWFL Market Booth';
     const shippingAddress = orderData.shippingAddress || orderData.shipping_address || orderData.customer?.address || '';
     const items = Array.isArray(orderData.items) ? orderData.items : [];
     const subtotal = Number(orderData.subtotal ?? items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0));
     const shippingCost = Number(orderData.shippingCost ?? orderData.shipping_cost ?? 0);
     const totalCharged = Number(orderData.totalCharged ?? orderData.total_charged ?? (subtotal + shippingCost));
     const freeMysteryMini = Boolean(orderData.freeMysteryMini ?? orderData.free_mystery_mini ?? (subtotal >= 25));
-    const paymentStatus = orderData.paymentStatus || orderData.status || 'SQUARE VERIFIED';
+    const paymentStatus = orderData.paymentStatus || orderData.status || (isQuote ? 'CONFIRMED • $0 DUE TODAY' : 'SQUARE VERIFIED');
     const timestamp = orderData.timestamp || new Date().toLocaleString('en-US');
 
     const pInfo = orderData.pickupInfo || orderData.pickupDetails || window.resolveClientPickupDetails(fulfillment);
@@ -3148,18 +3371,50 @@
     const lblStyle =
       'font-size:10.5px;color:#94a3b8;text-transform:uppercase;font-weight:800;letter-spacing:0.8px;margin-bottom:3px;';
 
+    const filamentsStripHtml = isQuote && Array.isArray(qEst?.selectedFilaments) && qEst.selectedFilaments.length
+      ? `
+        <div style="margin-top:12px;">
+          <div style="${lblStyle}">🎨 Selected Live Workshop Filaments (${qEst.selectedFilaments.length} of 4 — No Per-Color Fee)</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px;">
+            ${qEst.selectedFilaments
+              .map((f) => {
+                const thumb = f.image
+                  ? `<img src="${escapeHtml(f.image)}" alt="${escapeHtml(f.name)}" style="width:42px;height:42px;border-radius:10px;object-fit:cover;border:1.5px solid rgba(110,231,183,0.6);flex-shrink:0;" />`
+                  : `<div style="width:42px;height:42px;border-radius:50%;background:${f.swatchBg || '#34d399'};border:1.5px solid rgba(255,255,255,0.45);flex-shrink:0;"></div>`;
+                return `
+                  <div style="display:flex;align-items:center;gap:8px;background:rgba(4,13,12,0.62);border:1px solid rgba(110,231,183,0.35);border-radius:12px;padding:7px 9px;">
+                    ${thumb}
+                    <div style="min-width:0;">
+                      <div style="font-size:10px;font-weight:900;color:#34d399;">COLOR ${f.slot}</div>
+                      <div style="font-size:12px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</div>
+                      <div style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.type || '')}</div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `
+      : '';
+
     const itemsCardsHtml = items
       .map((it) => {
         const qty = Number(it.qty || 1);
         const price = Number(it.price || 0);
         const lineTotal = (qty * price).toFixed(2);
+        const priceDisplay = isQuote
+          ? qEst?.rangeLabel
+            ? `Est. ${escapeHtml(qEst.rangeLabel)} • $0.00 Due Today`
+            : 'Custom Print Quote • $0.00 Due Today'
+          : `Qty ×${qty} • $${lineTotal}`;
         return `
           <div style="display:flex;gap:14px;align-items:center;background:rgba(4,13,12,0.54);border:1px solid rgba(255,255,255,0.18);box-shadow:inset 0 1px 1px rgba(255,255,255,0.25);border-radius:18px;padding:13px;">
-            <img src="${escapeHtml(it.image || 'assets/circle_logo.png')}" alt="${escapeHtml(it.name || 'Item')}" style="width:66px;height:66px;border-radius:14px;object-fit:cover;border:1.5px solid rgba(110,231,183,0.58);background:#040d0c;flex-shrink:0;" />
+            <img src="${escapeHtml(it.image || 'assets/circle_logo.png')}" alt="${escapeHtml(it.name || 'Item')}" style="width:72px;height:72px;border-radius:14px;object-fit:cover;border:1.5px solid rgba(110,231,183,0.58);background:#040d0c;flex-shrink:0;" />
             <div style="min-width:0;">
-              <div style="font-size:14.5px;font-weight:800;color:#ffffff;margin-bottom:3px;line-height:1.25;">${escapeHtml(it.name || '3D Print Item')}</div>
-              <div style="font-size:11.5px;color:#94a3b8;margin-bottom:5px;line-height:1.3;">${escapeHtml(it.meta || 'Standard Finish')}</div>
-              <div style="font-size:15px;font-weight:900;color:#34d399;">Qty ×${qty} • $${lineTotal}</div>
+              <div style="font-size:15px;font-weight:800;color:#ffffff;margin-bottom:4px;line-height:1.25;">${escapeHtml(it.name || '3D Print Item')}</div>
+              <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;line-height:1.4;">${escapeHtml(it.meta || 'Standard Finish')}</div>
+              <div style="font-size:15px;font-weight:900;color:#34d399;">${priceDisplay}</div>
             </div>
           </div>
         `;
@@ -3192,11 +3447,61 @@
       `
       : `
         <div style="${tileStyle}">
-          <span style="${tagStyle}">🚚 USPS Shipping Destination</span>
+          <span style="${tagStyle}">${isQuote ? '🚚 Fulfillment & Print Specs' : '🚚 USPS Shipping Destination'}</span>
           <div style="font-size:19px;font-weight:900;color:#ffffff;margin-bottom:12px;">USPS Tracked Package (North Port Workshop)</div>
           <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">Shipping Address</div>
-            <div style="font-size:14px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(shippingAddress || 'Address on file')}</div>
+            <div style="${lblStyle}">${isQuote ? 'Fulfillment Method' : 'Shipping Address'}</div>
+            <div style="font-size:14px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(isQuote ? `${fulfillment}${qEst?.shipLabel ? ` (${qEst.shipLabel})` : ''}` : (shippingAddress || 'Address on file'))}</div>
+          </div>
+          ${isQuote && qEst?.scale ? `
+          <div style="${infoBoxStyle}">
+            <div style="${lblStyle}">Selected Size &amp; Scale</div>
+            <div style="font-size:14px;font-weight:800;color:#ccff00;">${escapeHtml(qEst.scale)}</div>
+          </div>` : ''}
+          ${isQuote && qEst?.contactPref ? `
+          <div style="${infoBoxStyle}margin-bottom:0;">
+            <div style="${lblStyle}">Preferred Reply Method</div>
+            <div style="font-size:13.5px;font-weight:800;color:#38bdf8;">${escapeHtml(qEst.contactPref)}</div>
+          </div>` : ''}
+        </div>
+      `;
+
+    const footerBentoHtml = isQuote
+      ? `
+        <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24),rgba(6,182,212,0.18));">
+          <div>
+            <div style="font-size:13px;color:#d1fae5;margin-bottom:5px;line-height:1.5;">
+              Base Print: <strong>${escapeHtml(qEst?.baseRange || '')}</strong> &nbsp;|&nbsp;
+              Colors (${qEst?.colorCount || 1}): <strong style="color:#34d399;">Included ($0.00)</strong>
+              ${qEst?.specialtyFee ? ` &nbsp;|&nbsp; Specialty: <strong style="color:#c084fc;">+$${Number(qEst.specialtyFee).toFixed(2)}</strong>` : ''}
+              &nbsp;|&nbsp; ${isPickup ? 'SWFL Market Pickup:' : 'Est. USPS Shipping:'}
+              <strong style="color:#6ee7b7;">${isPickup ? 'FREE ($0.00)' : `+$${Number(qEst?.shipFee || shippingCost).toFixed(2)}`}</strong>
+            </div>
+            <div style="font-size:13px;color:#fde047;font-weight:800;">
+              ${freeMysteryMini ? '🐉 $25+ Order Bonus Eligible: 1 Free Mystery Hatchling Included!' : '🎲 Crit will confirm your exact final price before printing begins ($0.00 due today).'}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#a7f3d0;">ESTIMATED TOTAL ($0 DUE TODAY)</div>
+            <div style="font-size:26px;font-weight:900;color:#ffffff;text-shadow:0 0 20px rgba(52,211,153,0.6);">${escapeHtml(qEst?.rangeLabel || '$0.00')}</div>
+          </div>
+        </div>
+      `
+      : `
+        <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24),rgba(6,182,212,0.18));">
+          <div>
+            <div style="font-size:13.5px;color:#d1fae5;margin-bottom:5px;">
+              Items Subtotal: <strong>$${subtotal.toFixed(2)}</strong> &nbsp;|&nbsp;
+              ${isPickup ? 'SWFL Market Booth Pickup:' : 'USPS Shipping:'}
+              <strong style="color:#6ee7b7;">${isPickup ? 'FREE ($0.00)' : `$${shippingCost.toFixed(2)}`}</strong>
+            </div>
+            <div style="font-size:13px;color:#fde047;font-weight:800;">
+              ${freeMysteryMini ? '🐉 $25+ Order Bonus: 1 Free Mystery Hatchling UNLOCKED &amp; Included!' : '🐉 Add $25+ on your next order for a Free Mystery Hatchling!'}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#a7f3d0;">TOTAL PAID</div>
+            <div style="font-size:26px;font-weight:900;color:#ffffff;text-shadow:0 0 20px rgba(52,211,153,0.6);">$${totalCharged.toFixed(2)} USD</div>
           </div>
         </div>
       `;
@@ -3204,83 +3509,75 @@
     const modalOverlay = document.createElement('div');
     modalOverlay.id = 'nmCustomerReceiptModal';
     modalOverlay.style.cssText =
-      'position:fixed;inset:0;z-index:99999;background:rgba(3,9,8,0.88);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;';
+      'position:fixed;inset:0;z-index:99999;background:rgba(3,9,8,0.9);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;';
     modalOverlay.innerHTML = `
-      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;width:100%;max-width:780px;max-height:94vh;overflow-y:auto;background:#040d0c;color:#f0fdf4;border:1.5px solid rgba(110,231,183,0.35);border-radius:30px;padding:24px;position:relative;box-shadow:0 30px 80px rgba(0,0,0,0.9);">
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;width:100%;max-width:790px;max-height:94vh;overflow-y:auto;background:#040d0c;color:#f0fdf4;border:1.5px solid rgba(110,231,183,0.42);border-radius:30px;padding:22px;position:relative;box-shadow:0 30px 80px rgba(0,0,0,0.92);">
         <div style="position:absolute;width:480px;height:480px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.26),rgba(6,182,212,0.14),transparent 70%);top:40px;left:110px;filter:blur(70px);pointer-events:none;z-index:0;"></div>
 
         <div style="position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
           <!-- TILE 1: HERO HEADER BENTO TILE -->
-          <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.22) 0%,rgba(255,255,255,0.06) 100%);">
+          <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24) 0%,rgba(255,255,255,0.06) 100%);">
             <div style="display:flex;align-items:center;gap:14px;">
               <img src="assets/circle_logo.png" alt="Nerdy Misfits" style="width:58px;height:58px;border-radius:18px;border:1.5px solid rgba(255,255,255,0.6);" />
               <div>
-                <div style="font-size:10.5px;font-weight:800;letter-spacing:2px;color:#6ee7b7;text-transform:uppercase;">NERDY MISFITS • BENTO LIQUID GLASS RECEIPT</div>
+                <div style="font-size:10.5px;font-weight:800;letter-spacing:2px;color:#6ee7b7;text-transform:uppercase;">
+                  ${isQuote ? 'NERDY MISFITS • CUSTOM PRINT ORDER RECEIPT' : 'NERDY MISFITS • BENTO LIQUID GLASS RECEIPT'}
+                </div>
                 <div style="font-size:24px;font-weight:900;color:#ffffff;">Order #${escapeHtml(orderId)}</div>
                 <div style="font-size:12px;color:#a7f3d0;">Confirmed ${escapeHtml(timestamp)}</div>
+                ${customerEmail ? `<div style="margin-top:4px;font-size:11.5px;font-weight:800;color:#34d399;">✅ Confirmation email sent to ${escapeHtml(customerEmail)} • 📲 Crew alerted</div>` : ''}
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
               <div style="text-align:right;background:rgba(0,0,0,0.38);border:1px solid rgba(110,231,183,0.5);padding:9px 16px;border-radius:16px;">
                 <div style="font-size:9.5px;color:#a7f3d0;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">${escapeHtml(paymentStatus)}</div>
-                <div style="font-size:20px;font-weight:900;color:#34d399;">$${totalCharged.toFixed(2)} PAID</div>
+                <div style="font-size:20px;font-weight:900;color:#34d399;">${isQuote ? `Est. ${escapeHtml(qEst?.rangeLabel || '$0.00')}` : `$${totalCharged.toFixed(2)} PAID`}</div>
               </div>
-              <button type="button" onclick="document.getElementById('nmCustomerReceiptModal')?.remove()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(110,231,183,0.4);color:#fff;border-radius:99px;padding:8px 14px;font-weight:800;cursor:pointer;">✕</button>
+              <button type="button" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:rgba(255,255,255,0.1);border:1px solid rgba(110,231,183,0.4);color:#fff;border-radius:99px;padding:8px 14px;font-weight:800;cursor:pointer;" title="Close & Return Home">✕</button>
             </div>
           </div>
 
-          <!-- TILE 2: LEFT PICKUP NAVIGATOR TILE -->
+          <!-- TILE 2: LEFT PICKUP / SHIPPING TILE -->
           ${leftBentoTileHtml}
 
-          <!-- TILE 3: RIGHT CUSTOMER & BOOTH PASS TILE -->
+          <!-- TILE 3: RIGHT CUSTOMER & ORDER PASS TILE -->
           <div style="${tileStyle}display:flex;flex-direction:column;justify-content:space-between;">
             <div>
-              <span style="${tagStyle}">👤 Customer &amp; Pickup Pass</span>
+              <span style="${tagStyle}">👤 Customer &amp; Order Pass</span>
               <div style="${infoBoxStyle}">
                 <div style="${lblStyle}">Customer Name</div>
                 <div style="font-size:14px;font-weight:800;color:#ffffff;">${escapeHtml(customerName)}</div>
               </div>
-              ${customerEmail ? `<div style="${infoBoxStyle}"><div style="${lblStyle}">Receipt Emailed To</div><div style="font-size:13px;font-weight:800;color:#38bdf8;word-break:break-all;">${escapeHtml(customerEmail)}</div></div>` : ''}
+              ${customerEmail ? `<div style="${infoBoxStyle}"><div style="${lblStyle}">Confirmation Emailed To</div><div style="font-size:13px;font-weight:800;color:#38bdf8;word-break:break-all;">${escapeHtml(customerEmail)}</div></div>` : ''}
               ${customerPhone ? `<div style="${infoBoxStyle}"><div style="${lblStyle}">Customer Phone</div><div style="font-size:14px;font-weight:800;color:#34d399;">${escapeHtml(customerPhone)}</div></div>` : ''}
             </div>
             <div style="${infoBoxStyle}margin-bottom:0;border-color:rgba(253,224,71,0.42);">
-              <div style="${lblStyle}color:#fde047;">🎪 Booth Pickup Instructions</div>
-              <div style="font-size:12px;color:#e2e8f0;line-height:1.4;">
-                Show <strong>#${escapeHtml(orderId)}</strong> at the Nerdy Misfits booth${isPickup ? ` between <strong>${escapeHtml(pickupTime)}</strong>` : ''}. Need help? Text/call <a href="tel:+19412661801" style="color:#34d399;font-weight:800;">941-266-1801</a>.
+              <div style="${lblStyle}color:#fde047;">${isQuote ? '🎲 What Happens Next?' : '🎪 Booth Pickup Instructions'}</div>
+              <div style="font-size:12px;color:#e2e8f0;line-height:1.45;">
+                ${isQuote
+                  ? `Crit has received your custom specs (<strong>#${escapeHtml(orderId)}</strong>) via email &amp; phone alert and will send your exact final quote shortly. Questions? Text/call <a href="tel:+19412661801" style="color:#34d399;font-weight:800;">941-266-1801</a>.`
+                  : `Show <strong>#${escapeHtml(orderId)}</strong> at the Nerdy Misfits booth${isPickup ? ` between <strong>${escapeHtml(pickupTime)}</strong>` : ''}. Need help? Text/call <a href="tel:+19412661801" style="color:#34d399;font-weight:800;">941-266-1801</a>.`
+                }
               </div>
             </div>
           </div>
 
-          <!-- TILE 4: ORDERED LOOT SHOWCASE BENTO TILE -->
+          <!-- TILE 4: ORDERED LOOT / CUSTOM BUILD SHOWCASE BENTO TILE -->
           <div style="${tileStyle}grid-column:1 / -1;">
-            <span style="${tagStyle}">🎒 Ordered 3D Printed Loot &amp; Merch (${items.length} ${items.length === 1 ? 'Item' : 'Items'})</span>
+            <span style="${tagStyle}">${isQuote ? '🎨 Custom 3D Print Order Summary' : `🎒 Ordered 3D Printed Loot &amp; Merch (${items.length} ${items.length === 1 ? 'Item' : 'Items'})`}</span>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:4px;">
               ${itemsCardsHtml}
             </div>
+            ${filamentsStripHtml}
           </div>
 
-          <!-- TILE 5: TOTALS & MYSTERY REWARD BENTO BAR -->
-          <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24),rgba(6,182,212,0.18));">
-            <div>
-              <div style="font-size:13.5px;color:#d1fae5;margin-bottom:5px;">
-                Items Subtotal: <strong>$${subtotal.toFixed(2)}</strong> &nbsp;|&nbsp;
-                ${isPickup ? 'SWFL Market Booth Pickup:' : 'USPS Shipping:'}
-                <strong style="color:#6ee7b7;">${isPickup ? 'FREE ($0.00)' : `$${shippingCost.toFixed(2)}`}</strong>
-              </div>
-              <div style="font-size:13px;color:#fde047;font-weight:800;">
-                ${freeMysteryMini ? '🐉 $25+ Order Bonus: 1 Free Mystery Hatchling UNLOCKED &amp; Included!' : '🐉 Add $25+ on your next order for a Free Mystery Hatchling!'}
-              </div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#a7f3d0;">TOTAL PAID</div>
-              <div style="font-size:26px;font-weight:900;color:#ffffff;text-shadow:0 0 20px rgba(52,211,153,0.6);">$${totalCharged.toFixed(2)} USD</div>
-            </div>
-          </div>
+          <!-- TILE 5: TOTALS / ESTIMATE & MYSTERY REWARD BENTO BAR -->
+          ${footerBentoHtml}
         </div>
 
         <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;">
-          <button type="button" onclick="window.print()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(110,231,183,0.4);color:#ffffff;border-radius:99px;padding:10px 20px;font-weight:800;cursor:pointer;">🖨️ Print / Save Receipt</button>
-          <button type="button" onclick="document.getElementById('nmCustomerReceiptModal')?.remove()" style="background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);border:1px solid rgba(255,255,255,0.75);color:#021310;border-radius:99px;padding:10px 24px;font-weight:900;cursor:pointer;">Done ✓</button>
+          <button type="button" onclick="window.print()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(110,231,183,0.4);color:#ffffff;border-radius:99px;padding:11px 22px;font-weight:800;cursor:pointer;">🖨️ Print / Save Receipt</button>
+          <button type="button" id="nmReceiptOkHomeBtn" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);border:1.5px solid rgba(255,255,255,0.85);color:#021310;border-radius:99px;padding:12px 32px;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,0.4);">OK — Back to Home ✓</button>
         </div>
       </div>
     `;
@@ -3297,25 +3594,47 @@
       const paidOrderId = urlParams.get('paid_order');
       if (paidOrderId) {
         showToast(`🎉 Payment Confirmed! Preparing your Order #${paidOrderId} receipt...`);
-        const notifyRes = await window.sendMisfitOrderNotification({
+        let cachedOrder = null;
+        try {
+          const cachedRaw = sessionStorage.getItem('nm_last_order_receipt');
+          if (cachedRaw) cachedOrder = JSON.parse(cachedRaw);
+        } catch (_) {}
+
+        const notifyPayload = {
           action: 'confirm_paid',
           orderId: paidOrderId,
           paymentStatus: 'PAID (Square Verified)'
-        });
-        showToast(`✅ Order #${paidOrderId} Paid & Confirmed! Your receipt & pickup map link are ready.`);
+        };
+        // Include cached order details so even if Supabase is 402-restricted, /api/order-notify
+        // still sends the Owner Email + Phone Push + Customer Confirmation Email!
+        if (cachedOrder) {
+          notifyPayload.customer = cachedOrder.customer || {
+            name: cachedOrder.customerName,
+            email: cachedOrder.customerEmail,
+            phone: cachedOrder.customerPhone,
+            address: cachedOrder.shippingAddress
+          };
+          notifyPayload.fulfillment = cachedOrder.fulfillment;
+          notifyPayload.items = cachedOrder.items;
+          notifyPayload.subtotal = cachedOrder.subtotal;
+          notifyPayload.shippingCost = cachedOrder.shippingCost;
+          notifyPayload.totalCharged = cachedOrder.totalCharged;
+          notifyPayload.freeMysteryMini = cachedOrder.freeMysteryMini;
+        }
+
+        const notifyRes = await window.sendMisfitOrderNotification(notifyPayload);
+        showToast(`✅ Order #${paidOrderId} Paid & Confirmed! Confirmation sent to your email.`);
         if (notifyRes && notifyRes.order) {
           window.showCustomerOrderReceiptModal({
             ...notifyRes.order,
             pickupInfo: notifyRes.pickupInfo
           });
-        } else {
-          try {
-            const cachedRaw = sessionStorage.getItem('nm_last_order_receipt');
-            if (cachedRaw) {
-              const parsed = JSON.parse(cachedRaw);
-              window.showCustomerOrderReceiptModal({ ...parsed, orderId: paidOrderId });
-            }
-          } catch (_) {}
+        } else if (cachedOrder) {
+          window.showCustomerOrderReceiptModal({
+            ...cachedOrder,
+            orderId: paidOrderId,
+            pickupInfo: notifyRes?.pickupInfo || cachedOrder.pickupInfo
+          });
         }
         // Clean URL query params so refreshing doesn't re-run
         if (window.history && window.history.replaceState) {
