@@ -2760,3 +2760,604 @@ img {
     font-size: 1.35rem;
   }
 }
+
+/* ==========================================================================
+   16. INKY'S STUDIO 4-STEP WIZARD + CONCEPT 21 LIVE 4-COLOR FILAMENT STUDIO
+   ========================================================================== */
+.inky-wizard-shell {
+  margin-bottom: 36px;
+}
+
+.inky-wiz-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.inky-wiz-step-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 11px 14px;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.inky-wiz-step-btn:hover {
+  border-color: rgba(110, 231, 183, 0.5);
+  color: #f8fafc;
+}
+
+.inky-wiz-step-btn.active {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(6, 182, 212, 0.16));
+  border-color: #34d399;
+  color: #ffffff;
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.22);
+}
+
+.inky-wiz-step-btn.active[data-step="4"] {
+  background: linear-gradient(135deg, rgba(204, 255, 0, 0.2), rgba(57, 255, 20, 0.12));
+  border-color: #ccff00;
+  box-shadow: 0 0 22px rgba(204, 255, 0, 0.2);
+}
+
+.inky-wiz-step-btn.completed {
+  background: rgba(57, 255, 20, 0.08);
+  border-color: rgba(57, 255, 20, 0.45);
+  color: #e2e8f0;
+}
+
+.inky-wiz-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-weight: 900;
+  font-size: 0.84rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.inky-wiz-step-btn.active .inky-wiz-num {
+  background: #34d399;
+  color: #021310;
+}
+
+.inky-wiz-step-btn.active[data-step="4"] .inky-wiz-num {
+  background: #ccff00;
+  color: #050805;
+}
+
+.inky-wiz-step-btn.completed .inky-wiz-num {
+  background: #39ff14;
+  color: #050805;
+}
+
+.inky-wiz-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+}
+
+.inky-wiz-step-btn[data-step="4"].active .inky-wiz-kicker {
+  color: #ccff00;
+}
+
+.inky-wiz-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.inky-wiz-panel {
+  display: none;
+}
+
+.inky-wiz-panel.active {
+  display: block;
+  animation: fadeSlideUp 0.22s ease;
+}
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.c21-liquid-panel {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(12, 24, 24, 0.88) 45%, rgba(6, 18, 17, 0.94) 100%);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1.5px solid rgba(110, 231, 183, 0.36);
+  border-radius: 24px;
+  padding: 22px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), inset 0 1.5px 2px rgba(255, 255, 255, 0.26);
+}
+
+/* Concept 21: Top 4-Color Slot Dock */
+.c21-slot-dock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.c21-slot-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(4, 13, 12, 0.65);
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  padding: 9px 11px;
+  cursor: pointer;
+  min-width: 0;
+  transition: all 0.18s ease;
+  position: relative;
+}
+
+.c21-slot-card.filled {
+  border-style: solid;
+}
+
+.c21-slot-card.active-slot {
+  transform: translateY(-1px);
+  box-shadow: 0 0 20px rgba(52, 211, 153, 0.25);
+}
+
+.c21-slot-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #ffffff;
+  object-fit: contain;
+  padding: 2px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.c21-slot-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.c21-slot-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+}
+
+.c21-slot-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.c21-slot-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  display: block;
+}
+
+.c21-slot-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.c21-slot-clear {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #cbd5e1;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.c21-slot-clear:hover {
+  background: rgba(255, 42, 133, 0.35);
+  color: #fff;
+}
+
+/* Concept 21: Split Studio (Left Bento Grid + Right Live Zoom Sample Inspector) */
+.c21-split-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.95fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.c21-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.c21-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.c21-filter-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.c21-filter-btn.active {
+  background: linear-gradient(90deg, #10b981, #06b6d4);
+  color: #021310;
+  border-color: transparent;
+}
+
+.c21-search-input {
+  background: rgba(4, 13, 12, 0.72);
+  border: 1px solid rgba(110, 231, 183, 0.35);
+  border-radius: 999px;
+  color: #fff;
+  padding: 7px 14px;
+  font-size: 0.8rem;
+  min-width: 195px;
+  outline: none;
+}
+
+.c21-search-input:focus {
+  border-color: #34d399;
+}
+
+.c21-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 495px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.c21-fil-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(6, 20, 18, 0.88));
+  border: 1.5px solid rgba(110, 231, 183, 0.22);
+  border-radius: 16px;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+  position: relative;
+}
+
+.c21-fil-card:hover {
+  transform: translateY(-2px);
+  border-color: #34d399;
+}
+
+.c21-fil-card.inspecting {
+  border-color: #00e5ff;
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
+}
+
+.c21-fil-photo-box {
+  height: 92px;
+  background: #ffffff;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  margin-bottom: 7px;
+  position: relative;
+  overflow: hidden;
+}
+
+.c21-fil-photo-box.is-orb {
+  background: radial-gradient(circle at 50% 45%, #16222c, #070d14);
+}
+
+.c21-fil-photo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.c21-fil-orb-big {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 -6px 12px rgba(0, 0, 0, 0.4);
+  position: relative;
+}
+
+.c21-fil-tag {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  background: rgba(4, 13, 12, 0.86);
+  color: #6ee7b7;
+  font-size: 0.62rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.c21-fil-slot-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  color: #021310;
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.c21-fil-name {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.c21-fil-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.67rem;
+  margin-top: 3px;
+}
+
+/* Concept 21: Right Live Sample Inspector */
+.c21-inspector-box {
+  background: rgba(4, 13, 12, 0.72);
+  border: 1.5px solid rgba(0, 229, 255, 0.5);
+  border-radius: 20px;
+  padding: 16px;
+  position: sticky;
+  top: 100px;
+}
+
+.c21-inspector-stage {
+  height: 270px;
+  background: #ffffff;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  margin: 10px 0 12px;
+  position: relative;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.c21-inspector-stage.is-orb {
+  background: radial-gradient(circle at 50% 42%, #182a38, #060b14);
+}
+
+.c21-inspector-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transition: transform 0.25s ease;
+}
+
+.c21-inspector-stage.zoomed img {
+  transform: scale(1.75);
+  cursor: zoom-out;
+}
+
+.c21-assign-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.c21-assign-btn {
+  padding: 8px 4px;
+  border-radius: 10px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.15s ease;
+}
+
+/* Wizard Footer Navigation */
+.inky-wiz-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  flex-wrap: wrap;
+}
+
+.inky-wiz-btn-back {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #e2e8f0;
+  font-weight: 800;
+  font-size: 0.86rem;
+  padding: 11px 20px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.inky-wiz-btn-next {
+  background: linear-gradient(90deg, #10b981, #06b6d4);
+  border: none;
+  color: #021310;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 0.94rem;
+  padding: 12px 26px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.35);
+}
+
+/* Step 4: Estimated Price + Info Split */
+.inky-step4-grid {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.inky-est-hero {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(6, 182, 212, 0.16));
+  border: 1.5px solid #34d399;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.inky-est-price-big {
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.08;
+}
+
+.inky-est-breakdown {
+  background: rgba(4, 13, 12, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 15px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.84rem;
+  margin-bottom: 14px;
+}
+
+.inky-est-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inky-harmony-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.inky-harmony-chip {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 6px 4px;
+  text-align: center;
+  color: #0f172a;
+}
+
+.inky-harmony-chip img {
+  width: 100%;
+  height: 54px;
+  object-fit: contain;
+}
+
+@media (max-width: 960px) {
+  .c21-split-grid,
+  .inky-step4-grid {
+    grid-template-columns: 1fr;
+  }
+  .c21-inspector-box {
+    position: static;
+    order: -1;
+  }
+  .c21-slot-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .c21-liquid-panel {
+    padding: 14px 12px;
+    border-radius: 18px;
+  }
+  .inky-wiz-progress {
+    gap: 5px;
+  }
+  .inky-wiz-step-btn {
+    padding: 8px 6px;
+    gap: 5px;
+    flex-direction: column;
+    text-align: center;
+    border-radius: 12px;
+  }
+  .inky-wiz-kicker {
+    display: none;
+  }
+  .inky-wiz-label {
+    font-size: 0.72rem;
+  }
+  .c21-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 360px;
+  }
+  .c21-inspector-stage {
+    height: 195px;
+  }
+  .inky-est-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .inky-wiz-nav {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .inky-wiz-btn-next,
+  .inky-wiz-btn-back {
+    width: 100%;
+    text-align: center;
+  }
+}

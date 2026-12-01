@@ -43,8 +43,14 @@
         <div id="searchDropdown" class="search-dropdown"></div>
       </div>
 
-      <!-- Pickup Pill, Cake? Button & Stash Cart -->
+      <!-- Pickup Pill, Social Links, Cake? Button & Stash Cart -->
       <div class="header-right-actions">
+        <a href="https://www.youtube.com/@NerdyMisfits" target="_blank" rel="noopener noreferrer" class="btn-cake-pill" title="Watch The Nerdy Misfits on YouTube (@NerdyMisfits)" style="border-color:rgba(255,0,168,0.55);color:#ff4dc4;">
+          <span>▶ YouTube</span>
+        </a>
+        <a href="https://www.tiktok.com/@nerdymisfits" target="_blank" rel="noopener noreferrer" class="btn-cake-pill" title="Follow The Nerdy Misfits on TikTok (@nerdymisfits)" style="border-color:rgba(0,229,255,0.55);color:#00e5ff;">
+          <span>♪ TikTok</span>
+        </a>
         <button type="button" id="cakeHeaderBtn" class="btn-cake-pill" onclick="toggleCakeSong()" title="The Cake Is Not A Lie — Play Portal: Still Alive">
           <span>🎂 Cake?</span>
         </button>
@@ -774,15 +780,60 @@
         </div>
       </div>
 
-      <!-- Concept 1 Split-Stage Grid: Left 3 Visual Step Cards + Right Sticky Crit Quote Summary -->
-      <div class="inky-studio-grid">
-        <!-- LEFT COLUMN: STEPS 1, 2, 3 -->
-        <div class="duo-steps-stack">
-          <!-- STEP CARD 1: IDEA, EXISTING MODEL, OR PHOTO UPLOAD -->
-          <div class="duo-step-card">
-            <div class="duo-step-badge">
-              <span class="duo-step-num">1</span>
-              <span>YOUR IDEA, EXISTING MODEL, OR PHOTO UPLOAD</span>
+      <!-- ==================================================================
+           4-STEP MOBILE-FIRST CUSTOM PRINT WIZARD (CONCEPT 21 LIVE STUDIO)
+           Step 1: Idea & Photo -> Step 2: 4 Live Colors -> Step 3: Size & Scale -> Step 4: Est. Price & Info
+           ================================================================== -->
+      <div class="inky-wizard-shell" id="inkyWizardShell">
+        <!-- 4-Step Interactive Progress Header -->
+        <div class="inky-wiz-progress" role="tablist" aria-label="Custom Print Steps">
+          <button type="button" class="inky-wiz-step-btn active" data-step="1" onclick="setInkyWizardStep(1)">
+            <span class="inky-wiz-num" id="wizNum1">1</span>
+            <div>
+              <span class="inky-wiz-kicker">Step 1</span>
+              <span class="inky-wiz-label">Idea &amp; Photo</span>
+            </div>
+          </button>
+          <button type="button" class="inky-wiz-step-btn" data-step="2" onclick="setInkyWizardStep(2)">
+            <span class="inky-wiz-num" id="wizNum2">2</span>
+            <div>
+              <span class="inky-wiz-kicker">Step 2</span>
+              <span class="inky-wiz-label">4 Live Colors</span>
+            </div>
+          </button>
+          <button type="button" class="inky-wiz-step-btn" data-step="3" onclick="setInkyWizardStep(3)">
+            <span class="inky-wiz-num" id="wizNum3">3</span>
+            <div>
+              <span class="inky-wiz-kicker">Step 3</span>
+              <span class="inky-wiz-label">Size &amp; Scale</span>
+            </div>
+          </button>
+          <button type="button" class="inky-wiz-step-btn" data-step="4" onclick="setInkyWizardStep(4)">
+            <span class="inky-wiz-num" id="wizNum4">4</span>
+            <div>
+              <span class="inky-wiz-kicker">Step 4</span>
+              <span class="inky-wiz-label">Est. Price &amp; Info</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- ================================================================
+             STEP 1: IDEA, EXISTING MODEL, OR PHOTO UPLOAD
+             ================================================================ -->
+        <div class="inky-wiz-panel active" id="inkyWizPanel1">
+          <div class="c21-liquid-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.3rem;font-weight:900;color:var(--neon-cyan);margin-bottom:3px;">
+                  1. What Are We 3D Printing Today?
+                </h3>
+                <p style="font-size:0.84rem;color:#cbd5e1;">
+                  Pick a category, name any creation from our shop, or upload a screenshot or reference photo.
+                </p>
+              </div>
+              <span style="font-family:var(--font-mono);font-size:0.72rem;font-weight:800;color:#6ee7b7;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.4);padding:5px 12px;border-radius:999px;">
+                STEP 1 OF 4
+              </span>
             </div>
 
             <div id="studioTypeGrid" class="studio-choices">
@@ -820,8 +871,8 @@
               </button>
             </div>
 
-            <div style="margin-bottom:12px;">
-              <label style="font-size:0.78rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:5px;">
+            <div style="margin-bottom:14px;">
+              <label style="font-size:0.8rem;font-weight:800;color:#e2e8f0;display:block;margin-bottom:5px;">
                 Describe Your Print Idea or Name an Existing Model *
               </label>
               <textarea
@@ -834,14 +885,7 @@
               ></textarea>
             </div>
 
-            <!-- Interactive Drag & Drop + Click Photo Frame -->
-            <input
-              type="file"
-              id="studioPhotoInput"
-              accept="image/*"
-              onchange="handleStudioPhotoUpload(this)"
-              style="display:none;"
-            />
+            <input type="file" id="studioPhotoInput" accept="image/*" onchange="handleStudioPhotoUpload(this)" style="display:none;" />
             <div
               id="studioPhotoDropzone"
               class="duo-photo-dropzone"
@@ -852,7 +896,7 @@
             >
               <div style="text-align:left;">
                 <strong style="color:var(--neon-cyan);font-size:0.88rem;display:block;">
-                  📸 Drop a Reference Photo, Screenshot, or Sketch Here
+                  📸 Drop a Reference Photo, Screenshot, or Sketch Here (Optional)
                 </strong>
                 <span style="font-size:0.76rem;color:var(--text-secondary);">
                   Supports JPG, PNG, HEIC, WEBP — attaches directly to Crit's quote ticket!
@@ -869,149 +913,165 @@
                   <span style="font-size:0.72rem;color:var(--text-secondary);">Ready to send to Crit &amp; Inky</span>
                 </div>
               </div>
-              <button
-                type="button"
-                id="studioPhotoClearBtn"
-                onclick="clearStudioPhoto()"
-                style="background:rgba(255,42,133,0.18);border:1px solid #ff2a85;color:#ff9ebb;padding:6px 12px;border-radius:99px;font-size:0.74rem;font-weight:800;cursor:pointer;"
-              >
+              <button type="button" id="studioPhotoClearBtn" onclick="clearStudioPhoto()" style="background:rgba(255,42,133,0.18);border:1px solid #ff2a85;color:#ff9ebb;padding:6px 12px;border-radius:99px;font-size:0.74rem;font-weight:800;cursor:pointer;">
                 ✕ Remove Photo
               </button>
             </div>
-          </div>
 
-          <!-- STEP CARD 2: COLOR PALETTE & FILAMENT DESCRIPTION -->
-          <div class="duo-step-card">
-            <div class="duo-step-badge">
-              <span class="duo-step-num">2</span>
-              <span>COLOR PALETTE &amp; FILAMENT DESCRIPTION</span>
-            </div>
-
-            <div id="studioSwatchGrid" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <button type="button" class="swatch-pill-btn active" data-color="Glitch Lime &amp; Obsidian Silk" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#39ff14,#14151d);"></span>
-                <span>Glitch Lime Silk</span>
+            <div class="inky-wiz-nav">
+              <span style="font-size:0.8rem;color:#94a3b8;">Selected Project: <strong id="step1SelectedLabel" style="color:#fff;">Custom Articulated Dragon</strong></span>
+              <button type="button" class="inky-wiz-btn-next" onclick="setInkyWizardStep(2)">
+                Next: Step 2 — Pick Up to 4 Live Colors →
               </button>
-              <button type="button" class="swatch-pill-btn" data-color="Cyber Berry Pink &amp; Cyan" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#ff00a8,#00e5ff);"></span>
-                <span>Cyber Berry / Cyan</span>
-              </button>
-              <button type="button" class="swatch-pill-btn" data-color="Crit Dragonfire Gold &amp; Crimson" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#f59e0b,#ef4444);"></span>
-                <span>Dragonfire Gold</span>
-              </button>
-              <button type="button" class="swatch-pill-btn" data-color="Booksy Night Court Plum &amp; Silver" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#7c3aed,#cbd5e1);"></span>
-                <span>Night Court Plum</span>
-              </button>
-              <button type="button" class="swatch-pill-btn" data-color="Inky Sky Blue &amp; Cyan Shimmer" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#1b76e5,#00d2ff);"></span>
-                <span>Inky Blue / Cyan</span>
-              </button>
-              <button type="button" class="swatch-pill-btn" data-color="Justus Beast Bronze &amp; Forest" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#b45309,#4d7c0f);"></span>
-                <span>Beast Bronze</span>
-              </button>
-              <button type="button" class="swatch-pill-btn" data-color="UV Glow-in-the-Dark" onclick="selectStudioColor(this)">
-                <span class="swatch-circle" style="background:linear-gradient(135deg,#bef264,#4ade80);"></span>
-                <span>UV Glow-in-the-Dark</span>
-              </button>
-            </div>
-
-            <div class="duo-color-finish-row">
-              <div>
-                <label style="font-size:0.76rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px;">
-                  Describe Your Colors (Primary, Secondary, Horns/Wings &amp; Eyes) *
-                </label>
-                <input
-                  type="text"
-                  id="studioCustomColorsInput"
-                  class="duo-input"
-                  placeholder="e.g. 'Teal & purple shiny silk body, metallic gold horns/wings, neon green eyes'..."
-                  oninput="updateStudioPreview()"
-                />
-              </div>
-              <div>
-                <label style="font-size:0.76rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px;">
-                  Filament Finish:
-                </label>
-                <select id="studioFinishSelect" class="duo-input" onchange="updateStudioPreview()">
-                  <option value="Dual/Tri-Color Silk PLA">Dual / Tri-Color Shiny Silk</option>
-                  <option value="Matte / Velvet Textured PLA">Matte / Velvet Textured</option>
-                  <option value="Galaxy / Sparkle Shimmer">Galaxy / Sparkle Shimmer</option>
-                  <option value="UV / Glow-in-the-Dark">UV / Glow-in-the-Dark</option>
-                  <option value="Translucent Crystal / Ice">Translucent Crystal / Ice</option>
-                  <option value="Solid Multi-Color AMS Print">Solid Multi-Color AMS</option>
-                </select>
-              </div>
             </div>
           </div>
+        </div>
 
-          <!-- STEP CARD 3: PICK A SIZE (VISUAL SCALE COMPARISON) -->
-          <div class="duo-step-card">
-            <div class="duo-step-badge">
-              <span class="duo-step-num">3</span>
-              <span>PICK A SIZE (VISUAL SCALE COMPARISON)</span>
+        <!-- ================================================================
+             STEP 2: CONCEPT 21 — LIVE 4-COLOR FILAMENT PHOTO BENTO + INSPECTOR
+             ================================================================ -->
+        <div class="inky-wiz-panel" id="inkyWizPanel2">
+          <div class="c21-liquid-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.3rem;font-weight:900;color:#6ee7b7;margin-bottom:2px;">
+                  2. Live 4-Color Filament Studio (Real Workshop Inventory)
+                </h3>
+                <p style="font-size:0.82rem;color:#cbd5e1;">
+                  Tap any in-stock spool to inspect the actual printed sample, then assign up to <strong>4 colors</strong> (Color 1 included; extra AMS colors +$5 each).
+                </p>
+              </div>
+              <span id="c21InventoryStatusPill" style="font-family:var(--font-mono);font-size:0.72rem;font-weight:900;color:#34d399;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.45);padding:5px 12px;border-radius:999px;">
+                🟢 LIVE SHEET SYNC • LOADING...
+              </span>
+            </div>
+
+            <!-- TOP 4-COLOR LIQUID GLASS SLOT DOCK -->
+            <div class="c21-slot-dock" id="c21SlotDock"></div>
+
+            <!-- SPLIT STUDIO: LEFT PHOTO BENTO GRID | RIGHT LIVE ZOOM SAMPLE INSPECTOR -->
+            <div class="c21-split-grid">
+              <div>
+                <div class="c21-filter-bar">
+                  <div class="c21-filter-pills" id="c21FilterPills">
+                    <button type="button" class="c21-filter-btn active" data-cat="all" onclick="setFilamentCategoryFilter('all', this)">All In Stock</button>
+                    <button type="button" class="c21-filter-btn" data-cat="photos" onclick="setFilamentCategoryFilter('photos', this)">📸 Real Photos</button>
+                    <button type="button" class="c21-filter-btn" data-cat="silk" onclick="setFilamentCategoryFilter('silk', this)">✨ Silk</button>
+                    <button type="button" class="c21-filter-btn" data-cat="glow" onclick="setFilamentCategoryFilter('glow', this)">🌙 Glow</button>
+                    <button type="button" class="c21-filter-btn" data-cat="multi" onclick="setFilamentCategoryFilter('multi', this)">🔱 Dual / Tri</button>
+                    <button type="button" class="c21-filter-btn" data-cat="rainbow" onclick="setFilamentCategoryFilter('rainbow', this)">🌈 Rainbow</button>
+                    <button type="button" class="c21-filter-btn" data-cat="matte" onclick="setFilamentCategoryFilter('matte', this)">🪨 Matte / Wood</button>
+                  </div>
+                  <input type="text" id="c21SearchInput" class="c21-search-input" placeholder="🔍 Search 154 colors..." oninput="renderFilamentBentoGrid()" />
+                </div>
+
+                <div class="c21-bento-grid" id="c21BentoGrid"></div>
+              </div>
+
+              <!-- RIGHT: LIVE 2X ZOOM PRINT SAMPLE INSPECTOR -->
+              <div class="c21-inspector-box" id="c21InspectorBox">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span style="font-family:var(--font-mono);font-size:0.7rem;font-weight:900;color:#6ee7b7;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.4);padding:3px 10px;border-radius:999px;">
+                    📸 LIVE PRINT SAMPLE INSPECTOR
+                  </span>
+                  <span id="c21InspectorStock" style="font-family:var(--font-mono);font-size:0.72rem;font-weight:800;color:#fbbf24;">
+                    ⚡ 1 Spool Ready
+                  </span>
+                </div>
+
+                <div class="c21-inspector-stage" id="c21InspectorStage" onclick="toggleFilamentInspectorZoom()">
+                  <img id="c21InspectorImg" src="" alt="Filament Sample" style="display:none;" />
+                  <div id="c21InspectorOrb" class="c21-fil-orb-big" style="display:none;width:155px;height:155px;"></div>
+                  <span id="c21ZoomBadge" style="position:absolute;bottom:10px;right:10px;background:rgba(4,13,12,0.88);color:#fff;font-size:0.7rem;font-weight:800;padding:4px 10px;border-radius:999px;">
+                    🔍 Click Photo to Zoom 2x
+                  </span>
+                </div>
+
+                <div id="c21InspectorTitle" style="font-family:var(--font-display);font-size:1.25rem;font-weight:900;color:#ffffff;line-height:1.2;">
+                  Red / Blue / Green
+                </div>
+                <div id="c21InspectorMeta" style="font-family:var(--font-mono);font-size:0.74rem;color:#00e5ff;font-weight:800;margin-top:3px;">
+                  SILK PLA • TRI-EXTRUSION • Tri-Silk
+                </div>
+                <div id="c21InspectorNote" style="font-size:0.78rem;color:#cbd5e1;margin-top:6px;line-height:1.4;">
+                  Tap any slot below to assign this verified workshop filament to your custom print!
+                </div>
+
+                <div class="c21-assign-row" id="c21AssignButtons"></div>
+
+                <div style="margin-top:12px;">
+                  <label style="font-size:0.72rem;font-weight:700;color:#94a3b8;display:block;margin-bottom:4px;">
+                    Optional Color Placement Notes (e.g. "Color 1 body, Color 2 eyes, Color 3 wings"):
+                  </label>
+                  <input type="text" id="studioCustomColorsInput" class="duo-input" placeholder="e.g. Color 1 for dragon body, Color 2 for eyes &amp; spines..." oninput="updateStudioPreview()" style="font-size:0.8rem;padding:8px 11px;" />
+                </div>
+              </div>
+            </div>
+
+            <div class="inky-wiz-nav">
+              <button type="button" class="inky-wiz-btn-back" onclick="setInkyWizardStep(1)">← Back to Idea</button>
+              <span id="c21Step2SummaryText" style="font-size:0.82rem;color:#a7f3d0;font-weight:700;">1 of 4 Colors Selected (In Stock)</span>
+              <button type="button" class="inky-wiz-btn-next" onclick="setInkyWizardStep(3)">
+                Next: Step 3 — Size &amp; Scale →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================
+             STEP 3: PICK A SIZE & VISUAL SCALE (WITH 70% MARGIN BASE RANGES)
+             ================================================================ -->
+        <div class="inky-wiz-panel" id="inkyWizPanel3">
+          <div class="c21-liquid-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+              <div>
+                <h3 style="font-family:var(--font-display);font-size:1.3rem;font-weight:900;color:var(--neon-volt);margin-bottom:3px;">
+                  3. Pick Your Print Size &amp; Scale
+                </h3>
+                <p style="font-size:0.84rem;color:#cbd5e1;">
+                  Choose your display scale below—your instant price estimate updates live on Step 4!
+                </p>
+              </div>
+              <span id="step3RunningEstimateBadge" style="font-family:var(--font-mono);font-size:0.78rem;font-weight:900;color:#34d399;background:rgba(16,185,129,0.16);border:1px solid #34d399;padding:6px 14px;border-radius:999px;">
+                Est. Print: $32 – $48
+              </span>
             </div>
 
             <div id="studioScaleGrid" class="duo-scale-grid">
-              <button
-                type="button"
-                class="duo-scale-card"
-                data-scale="Mini / Pocket Size (2&quot;–4&quot;)"
-                onclick="selectStudioScale(this)"
-              >
-                <span style="font-size:1.35rem;line-height:1;">🦎</span>
-                <strong style="font-size:0.84rem;color:var(--neon-green);">Mini (2"–4")</strong>
-                <span style="font-size:0.71rem;color:var(--text-secondary);line-height:1.35;">
-                  Pocket fidgets, hatchlings, keychains &amp; tabletop minis
-                </span>
+              <button type="button" class="duo-scale-card" data-scale="Mini / Pocket Size (2&quot;–4&quot;)" data-scale-key="mini" onclick="selectStudioScale(this)">
+                <span style="font-size:1.5rem;line-height:1;">🦎</span>
+                <strong style="font-size:0.9rem;color:var(--neon-green);">Mini (2&quot;–4&quot;)</strong>
+                <span style="font-size:0.73rem;color:var(--text-secondary);line-height:1.35;">Pocket fidgets, hatchlings, keychains &amp; tabletop minis</span>
+                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $9 – $14</strong>
               </button>
 
-              <button
-                type="button"
-                class="duo-scale-card"
-                data-scale="Small / Standard Scale (5&quot;–8&quot;)"
-                onclick="selectStudioScale(this)"
-              >
-                <span style="font-size:1.8rem;line-height:1;">🦖</span>
-                <strong style="font-size:0.84rem;color:var(--neon-cyan);">Small (5"–8")</strong>
-                <span style="font-size:0.71rem;color:var(--text-secondary);line-height:1.35;">
-                  Critters, bookshelf signs, coasters &amp; desk gifts
-                </span>
+              <button type="button" class="duo-scale-card" data-scale="Small / Standard Scale (5&quot;–8&quot;)" data-scale-key="small" onclick="selectStudioScale(this)">
+                <span style="font-size:1.95rem;line-height:1;">🦖</span>
+                <strong style="font-size:0.9rem;color:var(--neon-cyan);">Small (5&quot;–8&quot;)</strong>
+                <span style="font-size:0.73rem;color:var(--text-secondary);line-height:1.35;">Critters, bookshelf signs, coasters &amp; desk gifts</span>
+                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $18 – $28</strong>
               </button>
 
-              <button
-                type="button"
-                class="duo-scale-card active"
-                data-scale="Medium / Display Scale (9&quot;–14&quot;)"
-                onclick="selectStudioScale(this)"
-              >
-                <span style="font-size:2.3rem;line-height:1;">🐉</span>
-                <strong style="font-size:0.84rem;color:var(--neon-volt);">Medium (9"–14")</strong>
-                <span style="font-size:0.71rem;color:#e2e8f0;line-height:1.35;">
-                  Standard dragons, dice towers, LED lamps &amp; wall art
-                </span>
+              <button type="button" class="duo-scale-card active" data-scale="Medium / Display Scale (9&quot;–14&quot;)" data-scale-key="medium" onclick="selectStudioScale(this)">
+                <span style="font-size:2.4rem;line-height:1;">🐉</span>
+                <strong style="font-size:0.9rem;color:var(--neon-volt);">Medium (9&quot;–14&quot;)</strong>
+                <span style="font-size:0.73rem;color:#e2e8f0;line-height:1.35;">Standard dragons, dice towers, LED lamps &amp; wall art</span>
+                <strong style="font-family:var(--font-mono);font-size:0.8rem;color:var(--neon-volt);margin-top:6px;">Est. Base: $32 – $48</strong>
               </button>
 
-              <button
-                type="button"
-                class="duo-scale-card"
-                data-scale="Large / XL Statement Size (15&quot;–24&quot;+)"
-                onclick="selectStudioScale(this)"
-              >
-                <span style="font-size:2.85rem;line-height:1;">🔥</span>
-                <strong style="font-size:0.84rem;color:var(--neon-pink);">Large XL (15"–24"+)</strong>
-                <span style="font-size:0.71rem;color:var(--text-secondary);line-height:1.35;">
-                  Giant full-desk boss dragons &amp; statement builds
-                </span>
+              <button type="button" class="duo-scale-card" data-scale="Large / XL Statement Size (15&quot;–24&quot;+)" data-scale-key="large" onclick="selectStudioScale(this)">
+                <span style="font-size:2.9rem;line-height:1;">🔥</span>
+                <strong style="font-size:0.9rem;color:var(--neon-pink);">Large XL (15&quot;–24&quot;+)</strong>
+                <span style="font-size:0.73rem;color:var(--text-secondary);line-height:1.35;">Giant full-desk boss dragons &amp; statement builds</span>
+                <strong style="font-family:var(--font-mono);font-size:0.78rem;color:#ffffff;margin-top:6px;">Est. Base: $60 – $105</strong>
               </button>
             </div>
 
-            <!-- Hidden/Synced Select + Custom Exact Dimensions / Engraving Notes -->
             <input type="hidden" id="studioSizeSelect" value="Medium / Display Scale (9&quot;–14&quot;)" />
-            <div>
-              <label style="font-size:0.76rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px;">
+            <input type="hidden" id="studioFinishSelect" value="Live Workshop Filament Selection" />
+
+            <div style="margin-top:14px;">
+              <label style="font-size:0.8rem;font-weight:800;color:#e2e8f0;display:block;margin-bottom:5px;">
                 Custom Measurements, Shelf Fit, or Personalized Text / Name (Optional):
               </label>
               <input
@@ -1022,117 +1082,162 @@
                 oninput="updateStudioPreview()"
               />
             </div>
+
+            <div class="inky-wiz-nav">
+              <button type="button" class="inky-wiz-btn-back" onclick="setInkyWizardStep(2)">← Back to Colors</button>
+              <button type="button" class="inky-wiz-btn-next" style="background:linear-gradient(90deg,#ccff00,#39ff14);color:#050805;" onclick="setInkyWizardStep(4)">
+                Next: Step 4 — See Estimated Price &amp; Info →
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- RIGHT COLUMN: CRIT'S LIVE QUOTE TICKET & CUSTOMER CONTACT (STEP 4) -->
-        <div class="duo-crit-quote-card">
-          <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <span style="background:var(--neon-volt);color:#050805;font-family:var(--font-mono);font-size:0.74rem;font-weight:900;padding:5px 12px;border-radius:99px;">
-                🎲 STEP 4: CRIT'S DIRECT QUOTE
-              </span>
-              <span style="font-family:var(--font-mono);font-size:0.73rem;font-weight:800;color:var(--neon-green);">
-                NO UPFRONT PAYMENT
-              </span>
-            </div>
-
-            <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-              <img src="assets/avatar_crit.png?v=3" alt="Crit" style="width:52px;height:52px;border-radius:50%;border:2.5px solid var(--neon-volt);background:#0c101b;object-fit:cover;flex-shrink:0;" />
+        <!-- ================================================================
+             STEP 4: ESTIMATED PRICE (70% MARGIN + SHIPPING) & CUSTOMER INFO
+             ================================================================ -->
+        <div class="inky-wiz-panel" id="inkyWizPanel4">
+          <div class="inky-step4-grid">
+            <!-- LEFT: LIVE ESTIMATED PRICE BREAKDOWN & 4-COLOR HARMONY -->
+            <div class="c21-liquid-panel" style="display:flex;flex-direction:column;justify-content:space-between;">
               <div>
-                <h3 style="font-family:var(--font-display);font-size:1.38rem;font-weight:900;color:#fff;line-height:1.15;">
-                  Your Custom Build Summary
-                </h3>
-                <span style="font-size:0.77rem;color:var(--text-secondary);">
-                  Crit reviews your specs &amp; sends your personal quote!
-                </span>
-              </div>
-            </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <span style="font-family:var(--font-mono);font-size:0.74rem;font-weight:900;color:#6ee7b7;letter-spacing:0.06em;">
+                    💰 LIVE CUSTOM PRINT ESTIMATE
+                  </span>
+                  <span style="font-family:var(--font-mono);font-size:0.72rem;font-weight:900;color:#39ff14;background:rgba(57,255,20,0.14);border:1px solid #39ff14;padding:3px 10px;border-radius:999px;">
+                    $0.00 DUE TODAY
+                  </span>
+                </div>
 
-            <!-- Live Spec Summary Box -->
-            <div style="background:rgba(0,0,0,0.45);border:1px solid rgba(204,255,0,0.34);border-radius:15px;padding:13px 14px;font-size:0.81rem;display:flex;flex-direction:column;gap:7px;margin-bottom:16px;">
-              <div style="display:flex;justify-content:space-between;gap:10px;">
-                <span style="color:var(--text-secondary);">Project:</span>
-                <strong id="previewBuildTitle" style="color:#fff;text-align:right;">Custom Articulated Dragon</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;gap:10px;">
-                <span style="color:var(--text-secondary);">Colors:</span>
-                <strong id="previewFilamentText" style="color:var(--neon-cyan);text-align:right;">Glitch Lime &amp; Obsidian Silk</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;gap:10px;">
-                <span style="color:var(--text-secondary);">Scale &amp; Finish:</span>
-                <strong id="previewScaleFinishText" style="color:var(--neon-volt);text-align:right;">Medium / Display Scale (9"–14") • Dual/Tri-Color Silk PLA</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;gap:10px;">
-                <span style="color:var(--text-secondary);">Size / Text Notes:</span>
-                <strong id="previewEngraveText" style="color:#e2e8f0;text-align:right;">Standard Dimensions</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                <span style="color:var(--text-secondary);">Reference Photo:</span>
-                <div style="display:flex;align-items:center;gap:7px;">
-                  <img id="previewTicketThumbImg" src="" alt="" style="display:none;width:30px;height:30px;border-radius:6px;object-fit:cover;border:1.5px solid var(--neon-cyan);" />
-                  <strong id="previewRefText" style="color:#cbd5e1;text-align:right;">None Attached</strong>
+                <div class="inky-est-hero">
+                  <div>
+                    <div style="font-family:var(--font-mono);font-size:0.68rem;font-weight:900;color:#a7f3d0;letter-spacing:0.08em;">ESTIMATED TOTAL (INCL. FULFILLMENT)</div>
+                    <div class="inky-est-price-big" id="studioEstimateTotalRange">$32 – $48</div>
+                    <div style="font-size:0.76rem;color:#cbd5e1;margin-top:3px;">Final exact quote confirmed personally by Crit before printing</div>
+                  </div>
+                  <div style="text-align:right;font-size:0.78rem;font-weight:800;">
+                    <div id="studioEstimateBonusBadge" style="color:#fde047;">🐉 $25+ Bonus Eligible!</div>
+                    <div style="color:#6ee7b7;font-size:0.72rem;margin-top:2px;">Free Mystery Hatchling</div>
+                  </div>
+                </div>
+
+                <div class="inky-est-breakdown">
+                  <div class="inky-est-row">
+                    <span id="estLineBaseLabel" style="color:#cbd5e1;">🐉 Medium Custom Print (9&quot;–14&quot;)</span>
+                    <strong id="estLineBaseVal" style="color:#ffffff;">$32 – $48</strong>
+                  </div>
+                  <div class="inky-est-row" id="estLineAmsRow">
+                    <span id="estLineAmsLabel" style="color:#cbd5e1;">🎨 Multi-Color AMS Setup (Color 1 Included)</span>
+                    <strong id="estLineAmsVal" style="color:#00e5ff;">$0.00</strong>
+                  </div>
+                  <div class="inky-est-row" id="estLineSpecialtyRow">
+                    <span id="estLineSpecialtyLabel" style="color:#cbd5e1;">✨ Specialty Filament Upgrade (Tri-Silk / Glow / Wood / TPU)</span>
+                    <strong id="estLineSpecialtyVal" style="color:#c084fc;">+$4.00</strong>
+                  </div>
+                  <div class="inky-est-row" style="padding-top:7px;border-top:1px solid rgba(255,255,255,0.12);">
+                    <span id="estLineShipLabel" style="color:#cbd5e1;">🚚 Estimated Shipping / Market Pickup</span>
+                    <strong id="estLineShipVal" style="color:#34d399;">FREE ($0.00)</strong>
+                  </div>
+                </div>
+
+                <!-- Selected 4-Color Real-Photo Harmony Strip -->
+                <div style="font-family:var(--font-mono);font-size:0.68rem;font-weight:900;color:#94a3b8;letter-spacing:0.06em;margin-bottom:7px;">
+                  YOUR SELECTED LIVE WORKSHOP FILAMENTS
+                </div>
+                <div class="inky-harmony-4" id="studioStep4Harmony"></div>
+
+                <!-- Compact Spec Recap -->
+                <div style="margin-top:12px;background:rgba(0,0,0,0.38);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:10px 12px;font-size:0.78rem;display:flex;flex-direction:column;gap:4px;">
+                  <div><span style="color:#94a3b8;">Project:</span> <strong id="previewBuildTitle" style="color:#fff;">Custom Articulated Dragon</strong></div>
+                  <div><span style="color:#94a3b8;">Colors:</span> <strong id="previewFilamentText" style="color:var(--neon-cyan);">Red / Blue / Green</strong></div>
+                  <div><span style="color:#94a3b8;">Scale:</span> <strong id="previewScaleFinishText" style="color:var(--neon-volt);">Medium / Display Scale (9&quot;–14&quot;)</strong></div>
+                  <div><span style="color:#94a3b8;">Notes / Dimensions:</span> <strong id="previewEngraveText" style="color:#e2e8f0;">Standard Dimensions</strong></div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="color:#94a3b8;">Reference Photo:</span>
+                    <img id="previewTicketThumbImg" src="" alt="" style="display:none;width:24px;height:24px;border-radius:5px;object-fit:cover;border:1px solid var(--neon-cyan);" />
+                    <strong id="previewRefText" style="color:#cbd5e1;">None Attached</strong>
+                  </div>
+                  <div id="previewNoteText" style="color:#cbd5e1;font-size:0.74rem;margin-top:3px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">Describe your idea in Step 1!</div>
                 </div>
               </div>
-              <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:7px;">
-                <span style="color:var(--text-secondary);font-size:0.74rem;display:block;margin-bottom:3px;">Idea / Model Notes:</span>
-                <div id="previewNoteText" style="color:#f8fafc;background:rgba(255,255,255,0.04);padding:7px 9px;border-radius:8px;font-size:0.78rem;white-space:pre-wrap;max-height:90px;overflow-y:auto;">Describe your idea or existing model on the left!</div>
+
+              <div style="margin-top:12px;">
+                <button type="button" class="inky-wiz-btn-back" style="width:100%;" onclick="setInkyWizardStep(3)">
+                  ← Edit Size, Colors, or Idea
+                </button>
               </div>
             </div>
 
-            <!-- Customer Contact Inputs Inside Crit's Quote Card -->
-            <div style="font-family:var(--font-display);font-weight:900;font-size:0.95rem;margin-bottom:8px;color:var(--neon-green);">
-              Where Should Crit Send Your Quote?
-            </div>
+            <!-- RIGHT: CRIT'S DIRECT QUOTE CONTACT & PICKUP / SHIPPING INFO -->
+            <div class="duo-crit-quote-card" style="position:static;">
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                  <span style="background:var(--neon-volt);color:#050805;font-family:var(--font-mono);font-size:0.74rem;font-weight:900;padding:5px 12px;border-radius:99px;">
+                    🎲 STEP 4: CRIT'S DIRECT QUOTE
+                  </span>
+                  <span style="font-family:var(--font-mono);font-size:0.73rem;font-weight:800;color:var(--neon-green);">
+                    NO OBLIGATION
+                  </span>
+                </div>
 
-            <div style="display:flex;flex-direction:column;gap:9px;">
-              <input
-                type="text"
-                id="studioCustName"
-                class="duo-input"
-                placeholder="👤 Your Full Name *"
-                oninput="updateStudioPreview()"
-              />
-              <div class="duo-contact-two-col">
-                <input
-                  type="tel"
-                  id="studioCustPhone"
-                  class="duo-input"
-                  placeholder="📞 Phone Number *"
-                  oninput="updateStudioPreview()"
-                />
-                <input
-                  type="email"
-                  id="studioCustEmail"
-                  class="duo-input"
-                  placeholder="📧 Email Address *"
-                  oninput="updateStudioPreview()"
-                />
+                <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                  <img src="assets/avatar_crit.png?v=3" alt="Crit" style="width:52px;height:52px;border-radius:50%;border:2.5px solid var(--neon-volt);background:#0c101b;object-fit:cover;flex-shrink:0;" />
+                  <div>
+                    <h3 style="font-family:var(--font-display);font-size:1.3rem;font-weight:900;color:#fff;line-height:1.15;">
+                      Where Should Crit Send Your Exact Quote?
+                    </h3>
+                    <span style="font-size:0.77rem;color:var(--text-secondary);">
+                      Pick US Shipping or Free SWFL Market Pickup to update your estimate!
+                    </span>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  <div>
+                    <label style="font-size:0.74rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px;">Full Name *</label>
+                    <input type="text" id="studioCustName" class="duo-input" placeholder="👤 Your Full Name *" oninput="updateStudioPreview()" />
+                  </div>
+
+                  <div class="duo-contact-two-col">
+                    <div>
+                      <label style="font-size:0.74rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px;">Mobile Phone *</label>
+                      <input type="tel" id="studioCustPhone" class="duo-input" placeholder="📞 Phone Number *" oninput="updateStudioPreview()" />
+                    </div>
+                    <div>
+                      <label style="font-size:0.74rem;font-weight:700;color:#cbd5e1;display:block;margin-bottom:4px;">Email Address *</label>
+                      <input type="email" id="studioCustEmail" class="duo-input" placeholder="📧 Email Address *" oninput="updateStudioPreview()" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style="font-size:0.74rem;font-weight:700;color:#6ee7b7;display:block;margin-bottom:4px;">
+                      Pickup Location (Free $0) or US Shipping (Updates Estimate!):
+                    </label>
+                    <select id="studioFulfillmentSelect" class="duo-input" onchange="updateStudioPreview()" style="border-color:rgba(52,211,153,0.65);color:#6ee7b7;font-weight:800;">
+                      <option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (USPS from North Port Workshop)</option>
+                      <option value="📍 Free Pickup: SWFL Market Booth" style="color:#fff;background:#0c101c;">📍 Free SWFL Market Booth Pickup ($0.00)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style="font-size:0.74rem;font-weight:700;color:#ccff00;display:block;margin-bottom:4px;">How Should Crit Reply?</label>
+                    <select id="studioContactPref" class="duo-input" onchange="updateStudioPreview()" style="border-color:rgba(204,255,0,0.55);color:var(--neon-volt);font-weight:700;">
+                      <option value="Email or Phone / Text" style="color:#fff;background:#0c101c;">📧📞 Preferred: Text / Call or Email Quote</option>
+                      <option value="Phone Call / Text Preferred" style="color:#fff;background:#0c101c;">📞 Phone Call / Text Quote Preferred</option>
+                      <option value="Email Quote Preferred" style="color:#fff;background:#0c101c;">📧 Email Quote Preferred</option>
+                    </select>
+                  </div>
+                </div>
               </div>
-              <select
-                id="studioContactPref"
-                class="duo-input"
-                onchange="updateStudioPreview()"
-                style="border-color:rgba(204,255,0,0.55);color:var(--neon-volt);font-weight:700;"
-              >
-                <option value="Email or Phone / Text" style="color:#fff;background:#0c101c;">📧📞 Preferred: Text / Call or Email Quote</option>
-                <option value="Phone Call / Text Preferred" style="color:#fff;background:#0c101c;">📞 Phone Call / Text Quote Preferred</option>
-                <option value="Email Quote Preferred" style="color:#fff;background:#0c101c;">📧 Email Quote Preferred</option>
-              </select>
-            </div>
-          </div>
 
-          <div>
-            <button
-              type="button"
-              id="submitCustomQuoteBtn"
-              class="duo-quote-cta-btn"
-              onclick="submitCustomQuoteRequest()"
-            >
-              <span>🎲 Send to Crit for My Personal Quote →</span>
-            </button>
-            <div id="customQuoteSuccessBanner" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(57,255,20,0.14);border:1.5px solid var(--neon-green);color:#d9ffe0;font-size:0.82rem;line-height:1.45;text-align:center;">
-              ✅ <strong>Sent to Crit!</strong> Crit has your custom build specs &amp; photo and will reach out via email or phone with your personal quote!
+              <div style="margin-top:16px;">
+                <button type="button" id="submitCustomQuoteBtn" class="duo-quote-cta-btn" onclick="submitCustomQuoteRequest()">
+                  <span id="submitCustomQuoteBtnText">🎲 Lock Estimate &amp; Send to Crit →</span>
+                </button>
+                <div id="customQuoteSuccessBanner" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(57,255,20,0.14);border:1.5px solid var(--neon-green);color:#d9ffe0;font-size:0.82rem;line-height:1.45;text-align:center;">
+                  ✅ <strong>Sent to Crit!</strong> Crit has your custom build specs, live 4-color filament selection, price estimate &amp; photo and will reach out shortly!
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1642,9 +1747,15 @@
           <span><strong style="color:#9b6bfa;">😈</strong> BE A MISFIT.</span>
         </div>
 
-        <div style="font-family:var(--font-mono);font-size:0.82rem;">
-          <strong style="color:var(--glitch-lime);">JOIN THE CREW.</strong><br />
-          <span>North Port, FL • (941) 266-1801</span>
+        <div style="font-family:var(--font-mono);font-size:0.82rem;display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+          <div>
+            <strong style="color:var(--glitch-lime);">JOIN THE CREW.</strong><br />
+            <span>North Port, FL • (941) 266-1801</span>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="https://www.youtube.com/@NerdyMisfits" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,0,168,0.14);border:1.5px solid #ff00a8;color:#ff66cc;font-weight:700;text-decoration:none;">▶ YouTube @NerdyMisfits</a>
+            <a href="https://www.tiktok.com/@nerdymisfits" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(0,229,255,0.14);border:1.5px solid #00e5ff;color:#00e5ff;font-weight:700;text-decoration:none;">♪ TikTok @nerdymisfits</a>
+          </div>
         </div>
       </div>
 
@@ -1867,6 +1978,7 @@
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
   <script src="catalog-data.js"></script>
+  <script src="filament-inventory-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

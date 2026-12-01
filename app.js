@@ -679,7 +679,8 @@
     color: 'Glitch Lime & Obsidian Silk',
     customColors: '',
     scale: 'Medium / Display Scale (9"–14")',
-    finish: 'Dual/Tri-Color Silk PLA',
+    scaleKey: 'medium',
+    finish: 'Live Workshop Filament Selection',
     engrave: '',
     note: '',
     photoDataUrl: '',
@@ -687,20 +688,115 @@
     custName: '',
     custEmail: '',
     custPhone: '',
-    contactPref: 'Email or Phone / Text'
+    fulfillment: '🚚 US Shipping',
+    contactPref: 'Email or Phone / Text',
+    currentStep: 1,
+    activeSlotIdx: 0,
+    selectedSlots: [null, null, null, null],
+    inspectedFilamentId: null,
+    activeCategory: 'all'
+  };
+
+  // 70% Gross Profit Margin Custom Print Pricing Engine:
+  // Retail = Direct Production Cost / (1 - 0.70) = Direct Cost / 0.30
+  const CUSTOM_PRINT_70_MARGIN_RATES = {
+    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 5.99 }, // -> $9 – $14
+    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.99 }, // -> $18 – $28
+    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 7.99 }, // -> $32 – $48
+    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 11.99 } // -> $60 – $105
+  };
+  const AMS_EXTRA_COLOR_DIRECT_COST = 1.50; // / 0.30 = +$5.00 per extra AMS color (70% margin)
+  const SPECIALTY_FILAMENT_DIRECT_COST = 1.20; // / 0.30 = +$4.00 specialty material premium (70% margin)
+  const C21_SLOT_COLORS = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
+  const C21_SLOT_LABELS = ['COLOR 1 • PRIMARY', 'COLOR 2 • SECONDARY', 'COLOR 3 • ACCENT', 'COLOR 4 • DETAIL'];
+
+  let liveFilamentCatalog = Array.isArray(window.NERDY_MISFITS_FILAMENT_FALLBACK)
+    ? window.NERDY_MISFITS_FILAMENT_FALLBACK.slice()
+    : [];
+  let filamentSyncSource = 'verified_snapshot';
+
+  function computeCustomPrintEstimate() {
+    const scaleKey = studioState.scaleKey || 'medium';
+    const tier = CUSTOM_PRINT_70_MARGIN_RATES[scaleKey] || CUSTOM_PRINT_70_MARGIN_RATES.medium;
+    const baseLow = Math.round(tier.directLow / 0.30);
+    const baseHigh = Math.round(tier.directHigh / 0.30);
+
+    const chosen = studioState.selectedSlots.filter(Boolean);
+    const colorCount = Math.max(1, chosen.length);
+    const extraColors = Math.max(0, colorCount - 1);
+    const amsFee = Math.round((extraColors * AMS_EXTRA_COLOR_DIRECT_COST) / 0.30);
+
+    const hasSpecialty = chosen.some((f) => Boolean(f.specialty));
+    const specialtyFee = hasSpecialty ? Math.round(SPECIALTY_FILAMENT_DIRECT_COST / 0.30) : 0;
+
+    const fulf = String(studioState.fulfillment || '🚚 US Shipping');
+    const isShipping = fulf.toLowerCase().includes('us shipping') || (fulf.toLowerCase().includes('shipping') && !fulf.toLowerCase().includes('pickup'));
+    const shipFee = isShipping ? tier.shipCost : 0;
+
+    const printLow = baseLow + amsFee + specialtyFee;
+    const printHigh = baseHigh + amsFee + specialtyFee;
+    const grandLow = printLow + shipFee;
+    const grandHigh = printHigh + shipFee;
+
+    return {
+      tier,
+      baseLow,
+      baseHigh,
+      colorCount,
+      extraColors,
+      amsFee,
+      hasSpecialty,
+      specialtyFee,
+      isShipping,
+      shipFee,
+      printLow,
+      printHigh,
+      grandLow,
+      grandHigh,
+      freeHatchlingEligible: printLow >= 25
+    };
+  }
+
+  window.setInkyWizardStep = function (stepNum) {
+    const target = Math.max(1, Math.min(4, Number(stepNum) || 1));
+    studioState.currentStep = target;
+
+    document.querySelectorAll('.inky-wiz-panel').forEach((p, idx) => {
+      p.classList.toggle('active', idx + 1 === target);
+    });
+    document.querySelectorAll('.inky-wiz-step-btn').forEach((btn) => {
+      const s = Number(btn.getAttribute('data-step'));
+      btn.classList.toggle('active', s === target);
+      btn.classList.toggle('completed', s < target);
+      const numEl = btn.querySelector('.inky-wiz-num');
+      if (numEl) numEl.textContent = s < target ? '✓' : String(s);
+    });
+
+    if (target === 2) {
+      renderFilamentSlotDock();
+      renderFilamentBentoGrid();
+      renderFilamentInspector();
+    }
+    updateStudioPreview();
+
+    const shell = document.getElementById('inkyWizardShell');
+    if (shell && window.innerWidth <= 900) {
+      shell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
 
   window.selectStudioType = function (btn) {
     document.querySelectorAll('#studioTypeGrid .choice-card-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     studioState.title = btn.getAttribute('data-title');
+    const lbl = document.getElementById('step1SelectedLabel');
+    if (lbl) lbl.textContent = studioState.title;
     updateStudioPreview();
   };
 
   window.selectStudioColor = function (btn) {
-    document.querySelectorAll('#studioSwatchGrid .swatch-pill-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    studioState.color = btn.getAttribute('data-color');
+    const colorText = btn?.getAttribute?.('data-color');
+    if (colorText) studioState.color = colorText;
     updateStudioPreview();
   };
 
@@ -708,9 +804,244 @@
     document.querySelectorAll('#studioScaleGrid .duo-scale-card').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     const chosenScale = btn.getAttribute('data-scale') || 'Medium / Display Scale (9"–14")';
+    const scaleKey = btn.getAttribute('data-scale-key') || 'medium';
     studioState.scale = chosenScale;
+    studioState.scaleKey = scaleKey;
     const sizeInput = document.getElementById('studioSizeSelect');
     if (sizeInput) sizeInput.value = chosenScale;
+    updateStudioPreview();
+  };
+
+  window.setFilamentCategoryFilter = function (cat, btnEl) {
+    studioState.activeCategory = cat || 'all';
+    document.querySelectorAll('#c21FilterPills .c21-filter-btn').forEach((b) => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    renderFilamentBentoGrid();
+  };
+
+  window.selectActiveFilamentSlot = function (slotIdx) {
+    studioState.activeSlotIdx = Math.max(0, Math.min(3, Number(slotIdx) || 0));
+    const existing = studioState.selectedSlots[studioState.activeSlotIdx];
+    if (existing) studioState.inspectedFilamentId = existing.id;
+    renderFilamentSlotDock();
+    renderFilamentInspector();
+  };
+
+  window.clearFilamentSlot = function (slotIdx, ev) {
+    if (ev) ev.stopPropagation();
+    studioState.selectedSlots[slotIdx] = null;
+    if (!studioState.selectedSlots.some(Boolean) && liveFilamentCatalog.length) {
+      studioState.selectedSlots[0] = liveFilamentCatalog[0];
+    }
+    renderFilamentSlotDock();
+    renderFilamentBentoGrid();
+    renderFilamentInspector();
+    updateStudioPreview();
+  };
+
+  window.inspectFilamentById = function (filId) {
+    studioState.inspectedFilamentId = filId;
+    const stage = document.getElementById('c21InspectorStage');
+    if (stage) stage.classList.remove('zoomed');
+    renderFilamentBentoGrid();
+    renderFilamentInspector();
+  };
+
+  window.assignInspectedToSlot = function (slotIdx) {
+    const fil = liveFilamentCatalog.find((f) => f.id === studioState.inspectedFilamentId) || liveFilamentCatalog[0];
+    if (!fil) return;
+    studioState.selectedSlots[slotIdx] = fil;
+    studioState.activeSlotIdx = slotIdx;
+    renderFilamentSlotDock();
+    renderFilamentBentoGrid();
+    renderFilamentInspector();
+    updateStudioPreview();
+    showToast(`🎨 Assigned ${fil.name} to Color ${slotIdx + 1}!`);
+  };
+
+  window.toggleFilamentInspectorZoom = function () {
+    const stage = document.getElementById('c21InspectorStage');
+    if (!stage || stage.classList.contains('is-orb')) return;
+    stage.classList.toggle('zoomed');
+  };
+
+  function renderFilamentSlotDock() {
+    const dock = document.getElementById('c21SlotDock');
+    if (!dock) return;
+    dock.innerHTML = [0, 1, 2, 3]
+      .map((i) => {
+        const item = studioState.selectedSlots[i];
+        const col = C21_SLOT_COLORS[i];
+        const isActive = studioState.activeSlotIdx === i;
+        if (item) {
+          const thumbHtml = item.image
+            ? `<div class="c21-slot-thumb"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" /></div>`
+            : `<div class="c21-slot-thumb" style="background:#0c141d;"><div class="c21-slot-orb" style="background:${item.swatchBg};"></div></div>`;
+          return `
+            <div class="c21-slot-card filled ${isActive ? 'active-slot' : ''}" style="border-color:${col};background:${isActive ? `linear-gradient(145deg,${col}26,rgba(6,24,22,0.92))` : 'rgba(4,13,12,0.68)'};" onclick="selectActiveFilamentSlot(${i})">
+              ${thumbHtml}
+              <div class="c21-slot-meta">
+                <span class="c21-slot-kicker" style="color:${col};">${C21_SLOT_LABELS[i]}</span>
+                <span class="c21-slot-name">${escapeHtml(item.name)}</span>
+              </div>
+              <button type="button" class="c21-slot-clear" title="Clear slot" onclick="clearFilamentSlot(${i}, event)">✕</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="c21-slot-card ${isActive ? 'active-slot' : ''}" style="border-color:${col}88;" onclick="selectActiveFilamentSlot(${i})">
+            <div class="c21-slot-thumb" style="background:${col}18;border:1px dashed ${col};color:${col};font-size:1.15rem;font-weight:900;">+</div>
+            <div class="c21-slot-meta">
+              <span class="c21-slot-kicker" style="color:${col};">${C21_SLOT_LABELS[i]}</span>
+              <span class="c21-slot-name" style="color:#94a3b8;font-weight:700;">Optional (+$5 AMS)</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const count = studioState.selectedSlots.filter(Boolean).length;
+    const sumEl = document.getElementById('c21Step2SummaryText');
+    if (sumEl) {
+      sumEl.textContent = `${count} of 4 Color${count === 1 ? '' : 's'} Selected • All Verified In Stock`;
+    }
+  }
+
+  window.renderFilamentBentoGrid = function () {
+    const grid = document.getElementById('c21BentoGrid');
+    if (!grid) return;
+    const q = (document.getElementById('c21SearchInput')?.value || '').trim().toLowerCase();
+    const cat = studioState.activeCategory || 'all';
+
+    const filtered = liveFilamentCatalog.filter((f) => {
+      if (cat === 'photos' && !f.image) return false;
+      if (cat !== 'all' && cat !== 'photos' && !(Array.isArray(f.categories) && f.categories.includes(cat))) return false;
+      if (q) {
+        const hay = `${f.name} ${f.type} ${f.extrusion} ${f.tag} ${f.brand}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:28px 12px;color:#94a3b8;font-size:0.85rem;">No in-stock filaments match "${escapeHtml(q)}". Try another color or finish!</div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((f) => {
+        const assignedIdx = studioState.selectedSlots.findIndex((s) => s && s.id === f.id);
+        const isInspecting = studioState.inspectedFilamentId === f.id;
+        const slotColor = assignedIdx >= 0 ? C21_SLOT_COLORS[assignedIdx] : '';
+        const borderStyle = assignedIdx >= 0 ? `border-color:${slotColor};` : '';
+        const badgeHtml = assignedIdx >= 0
+          ? `<span class="c21-fil-slot-badge" style="background:${slotColor};">C${assignedIdx + 1}</span>`
+          : '';
+        const visualHtml = f.image
+          ? `<div class="c21-fil-photo-box"><img src="${escapeHtml(f.image)}" alt="${escapeHtml(f.name)}" loading="lazy" /><span class="c21-fil-tag">${escapeHtml(f.tag)}</span>${badgeHtml}</div>`
+          : `<div class="c21-fil-photo-box is-orb"><div class="c21-fil-orb-big" style="background:${f.swatchBg};"></div><span class="c21-fil-tag">${escapeHtml(f.tag)}</span>${badgeHtml}</div>`;
+        return `
+          <button type="button" class="c21-fil-card ${isInspecting ? 'inspecting' : ''}" style="${borderStyle}" onclick="inspectFilamentById('${escapeHtml(f.id)}')">
+            ${visualHtml}
+            <div class="c21-fil-name">${escapeHtml(f.name)}</div>
+            <div class="c21-fil-sub">
+              <span style="color:#94a3b8;">${escapeHtml(f.type)}</span>
+              <span style="color:${f.qty === 1 ? '#fbbf24' : '#34d399'};font-weight:800;">Qty ${f.qty}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+  };
+
+  function renderFilamentInspector() {
+    const fil = liveFilamentCatalog.find((f) => f.id === studioState.inspectedFilamentId) || liveFilamentCatalog[0];
+    if (!fil) return;
+    studioState.inspectedFilamentId = fil.id;
+
+    const stage = document.getElementById('c21InspectorStage');
+    const imgEl = document.getElementById('c21InspectorImg');
+    const orbEl = document.getElementById('c21InspectorOrb');
+    const zoomBadge = document.getElementById('c21ZoomBadge');
+    const stockEl = document.getElementById('c21InspectorStock');
+    const titleEl = document.getElementById('c21InspectorTitle');
+    const metaEl = document.getElementById('c21InspectorMeta');
+    const noteEl = document.getElementById('c21InspectorNote');
+    const assignRow = document.getElementById('c21AssignButtons');
+
+    if (fil.image) {
+      if (stage) stage.classList.remove('is-orb');
+      if (imgEl) { imgEl.src = fil.image; imgEl.style.display = 'block'; }
+      if (orbEl) orbEl.style.display = 'none';
+      if (zoomBadge) zoomBadge.style.display = 'inline-block';
+    } else {
+      if (stage) { stage.classList.add('is-orb'); stage.classList.remove('zoomed'); }
+      if (imgEl) imgEl.style.display = 'none';
+      if (orbEl) { orbEl.style.background = fil.swatchBg; orbEl.style.display = 'block'; }
+      if (zoomBadge) zoomBadge.style.display = 'none';
+    }
+
+    if (stockEl) {
+      stockEl.textContent = fil.qty === 1 ? '⚡ Only 1 Spool Ready' : `✓ ${fil.qty} Spools In Stock`;
+      stockEl.style.color = fil.qty === 1 ? '#fbbf24' : '#34d399';
+    }
+    if (titleEl) titleEl.textContent = fil.name;
+    if (metaEl) metaEl.textContent = `${fil.type} • ${fil.extrusion} • ${fil.tag}`;
+    if (noteEl) {
+      noteEl.textContent = fil.image
+        ? `Actual spool & 3D-printed sample shown above! Tap any slot below to assign this live workshop filament.${fil.specialty ? ' (+$4 specialty filament finish)' : ''}`
+        : `Verified in-stock workshop filament (${fil.type}, ${fil.extrusion}). Tap any slot below to assign to your custom print!${fil.specialty ? ' (+$4 specialty filament finish)' : ''}`;
+    }
+
+    if (assignRow) {
+      assignRow.innerHTML = [0, 1, 2, 3]
+        .map((i) => {
+          const col = C21_SLOT_COLORS[i];
+          const isHere = studioState.selectedSlots[i] && studioState.selectedSlots[i].id === fil.id;
+          return `
+            <button type="button" class="c21-assign-btn"
+              style="background:${isHere ? col : `${col}1f`};color:${isHere ? '#021310' : col};border-color:${col};"
+              onclick="assignInspectedToSlot(${i})">
+              ${isHere ? `✓ Color ${i + 1}` : `Set C${i + 1}`}
+            </button>
+          `;
+        })
+        .join('');
+    }
+  }
+
+  window.syncLiveFilamentInventory = async function () {
+    const statusPill = document.getElementById('c21InventoryStatusPill');
+    try {
+      const endpoints = ['/api/filament-inventory', 'https://www.nerdymisfits.com/api/filament-inventory'];
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(`${ep}?t=${Date.now()}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.filaments) && data.filaments.length > 0) {
+              liveFilamentCatalog = data.filaments;
+              filamentSyncSource = data.source || 'live_google_sheet';
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    if (liveFilamentCatalog.length && !studioState.selectedSlots[0]) {
+      studioState.selectedSlots[0] = liveFilamentCatalog[0];
+      studioState.inspectedFilamentId = liveFilamentCatalog[0].id;
+    }
+
+    const totalSpools = liveFilamentCatalog.reduce((s, x) => s + Number(x.qty || 0), 0);
+    if (statusPill) {
+      statusPill.textContent = `🟢 LIVE INVENTORY • ${liveFilamentCatalog.length} COLORS / ${totalSpools} SPOOLS`;
+    }
+
+    renderFilamentSlotDock();
+    renderFilamentBentoGrid();
+    renderFilamentInspector();
     updateStudioPreview();
   };
 
@@ -812,9 +1143,10 @@
     const emailEl = document.getElementById('studioCustEmail');
     const phoneEl = document.getElementById('studioCustPhone');
     const prefEl = document.getElementById('studioContactPref');
+    const fulfEl = document.getElementById('studioFulfillmentSelect');
 
     studioState.scale = sizeEl ? sizeEl.value : 'Medium / Display Scale (9"–14")';
-    studioState.finish = finishEl ? finishEl.value : 'Dual/Tri-Color Silk PLA';
+    studioState.finish = finishEl ? finishEl.value : 'Live Workshop Filament Selection';
     studioState.customColors = customColorEl ? customColorEl.value.trim() : '';
     studioState.engrave = engraveEl ? engraveEl.value.trim() : '';
     studioState.note = noteEl ? noteEl.value.trim() : '';
@@ -822,52 +1154,121 @@
     studioState.custEmail = emailEl ? emailEl.value.trim() : '';
     studioState.custPhone = phoneEl ? phoneEl.value.trim() : '';
     studioState.contactPref = prefEl ? prefEl.value : 'Email or Phone / Text';
+    studioState.fulfillment = fulfEl ? fulfEl.value : '🚚 US Shipping';
 
-    const activeColorText = studioState.customColors
-      ? `${studioState.customColors} (${studioState.color})`
-      : studioState.color;
+    const chosenSlots = studioState.selectedSlots
+      .map((f, idx) => (f ? `Color ${idx + 1}: ${f.name} (${f.type}, ${f.extrusion})` : null))
+      .filter(Boolean);
+    const activeColorText = chosenSlots.length
+      ? `${chosenSlots.join(' | ')}${studioState.customColors ? ` — Notes: ${studioState.customColors}` : ''}`
+      : (studioState.customColors || studioState.color);
+
+    const est = computeCustomPrintEstimate();
+
+    const step3Badge = document.getElementById('step3RunningEstimateBadge');
+    if (step3Badge) {
+      step3Badge.textContent = `Est. Print: $${est.printLow} – $${est.printHigh} (+ Shipping if mailed)`;
+    }
+
+    const totalEl = document.getElementById('studioEstimateTotalRange');
+    if (totalEl) {
+      totalEl.textContent = `$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}`;
+    }
+
+    const bonusEl = document.getElementById('studioEstimateBonusBadge');
+    if (bonusEl) {
+      bonusEl.textContent = est.freeHatchlingEligible
+        ? '🐉 $25+ Bonus Eligible!'
+        : '🐉 $25+ Unlocks Free Hatchling!';
+    }
+
+    const baseLbl = document.getElementById('estLineBaseLabel');
+    const baseVal = document.getElementById('estLineBaseVal');
+    if (baseLbl) baseLbl.textContent = `🐉 ${est.tier.label} Custom Print (${studioState.title})`;
+    if (baseVal) baseVal.textContent = `$${est.baseLow} – $${est.baseHigh}`;
+
+    const amsLbl = document.getElementById('estLineAmsLabel');
+    const amsVal = document.getElementById('estLineAmsVal');
+    if (amsLbl) {
+      amsLbl.textContent = est.extraColors > 0
+        ? `🎨 Multi-Color ${est.colorCount}-Spool AMS Setup (+${est.extraColors} Extra Color${est.extraColors > 1 ? 's' : ''})`
+        : '🎨 Single-Color Print (Color 1 Included)';
+    }
+    if (amsVal) amsVal.textContent = est.amsFee > 0 ? `+$${est.amsFee.toFixed(2)}` : 'Included ($0.00)';
+
+    const specRow = document.getElementById('estLineSpecialtyRow');
+    const specVal = document.getElementById('estLineSpecialtyVal');
+    if (specRow) specRow.style.display = est.hasSpecialty ? 'flex' : 'none';
+    if (specVal) specVal.textContent = `+$${est.specialtyFee.toFixed(2)}`;
+
+    const shipLbl = document.getElementById('estLineShipLabel');
+    const shipVal = document.getElementById('estLineShipVal');
+    if (shipLbl) {
+      shipLbl.textContent = est.isShipping
+        ? `🚚 Est. USPS Ground Shipping (${est.tier.label} Box)`
+        : `📍 ${studioState.fulfillment}`;
+    }
+    if (shipVal) {
+      shipVal.textContent = est.isShipping ? `+$${est.shipFee.toFixed(2)}` : 'FREE ($0.00)';
+      shipVal.style.color = est.isShipping ? '#00e5ff' : '#34d399';
+    }
+
+    const ctaText = document.getElementById('submitCustomQuoteBtnText');
+    if (ctaText) {
+      ctaText.textContent = `🎲 Lock Estimate ($${est.grandLow.toFixed(0)}–$${est.grandHigh.toFixed(0)}) & Send to Crit →`;
+    }
+
+    const harmonyEl = document.getElementById('studioStep4Harmony');
+    if (harmonyEl) {
+      harmonyEl.innerHTML = [0, 1, 2, 3]
+        .map((i) => {
+          const f = studioState.selectedSlots[i];
+          const col = C21_SLOT_COLORS[i];
+          if (f) {
+            const pic = f.image
+              ? `<img src="${escapeHtml(f.image)}" alt="${escapeHtml(f.name)}" />`
+              : `<div style="width:42px;height:42px;border-radius:50%;margin:6px auto;background:${f.swatchBg};border:1.5px solid #cbd5e1;"></div>`;
+            return `
+              <div class="inky-harmony-chip" style="border:2px solid ${col};">
+                ${pic}
+                <div style="font-size:0.65rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${i + 1}. ${escapeHtml(f.name)}</div>
+              </div>
+            `;
+          }
+          return `
+            <div style="background:rgba(255,255,255,0.04);border:1.5px dashed ${col}66;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:0.68rem;color:#94a3b8;font-weight:700;padding:8px 4px;text-align:center;">
+              Slot ${i + 1}<br/>Empty
+            </div>
+          `;
+        })
+        .join('');
+    }
 
     const titleNode = document.getElementById('previewBuildTitle');
     if (titleNode) titleNode.textContent = studioState.title;
 
     const scaleFinishNode = document.getElementById('previewScaleFinishText');
-    if (scaleFinishNode) {
-      scaleFinishNode.textContent = `${studioState.scale} • ${studioState.finish}`;
-    }
+    if (scaleFinishNode) scaleFinishNode.textContent = studioState.scale;
 
     const filamentNode = document.getElementById('previewFilamentText');
     if (filamentNode) filamentNode.textContent = activeColorText;
 
     const engraveNode = document.getElementById('previewEngraveText');
-    if (engraveNode) {
-      engraveNode.textContent = studioState.engrave || 'Standard Dimensions';
-    }
+    if (engraveNode) engraveNode.textContent = studioState.engrave || 'Standard Dimensions';
 
     const refNode = document.getElementById('previewRefText');
-    if (refNode) {
-      refNode.textContent = studioState.photoName ? `📸 ${studioState.photoName}` : 'None Attached';
-    }
-
-    const contactNode = document.getElementById('previewContactText');
-    if (contactNode) {
-      const contactParts = [studioState.custName, studioState.custPhone, studioState.custEmail].filter(Boolean);
-      contactNode.textContent = contactParts.length
-        ? `${contactParts.join(' • ')} (${studioState.contactPref})`
-        : 'Enter Name, Email & Phone';
-    }
+    if (refNode) refNode.textContent = studioState.photoName ? `📸 ${studioState.photoName}` : 'None Attached';
 
     const noteNode = document.getElementById('previewNoteText');
-    if (noteNode) {
-      noteNode.textContent =
-        studioState.note || 'Describe your idea or existing model on the left!';
-    }
+    if (noteNode) noteNode.textContent = studioState.note || 'Describe your idea or existing model in Step 1!';
   };
 
   window.submitCustomQuoteRequest = async function () {
     updateStudioPreview();
 
     if (!studioState.note && !studioState.photoDataUrl) {
-      showToast('✨ Please describe your custom print idea (or upload a photo) first!');
+      showToast('✨ Please describe your custom print idea (or upload a photo) in Step 1 first!');
+      setInkyWizardStep(1);
       document.getElementById('studioNotesInput')?.focus();
       return;
     }
@@ -882,18 +1283,32 @@
     const btn = document.getElementById('submitCustomQuoteBtn');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span>🎲 Sending Your Custom Specs to Crit...</span>';
+      btn.innerHTML = '<span>🎲 Sending Your Custom Estimate &amp; 4-Color Specs to Crit...</span>';
     }
 
     const quoteId = `QUOTE-${Date.now().toString().slice(-6)}`;
-    const colorSummary = studioState.customColors
-      ? `${studioState.customColors} (Preset: ${studioState.color})`
-      : studioState.color;
+    const est = computeCustomPrintEstimate();
+    const chosenLines = studioState.selectedSlots
+      .map((f, idx) => (f ? `Color ${idx + 1}: ${f.name} [${f.brand} • ${f.type} • ${f.extrusion}]` : null))
+      .filter(Boolean);
+    const colorSummary = chosenLines.length
+      ? `${chosenLines.join(' | ')}${studioState.customColors ? ` (Placement: ${studioState.customColors})` : ''}`
+      : (studioState.customColors || studioState.color);
+
+    const primaryFil = studioState.selectedSlots.find(Boolean);
+    const quoteImg = studioState.photoDataUrl
+      || (primaryFil && primaryFil.image ? `https://www.nerdymisfits.com/${primaryFil.image}` : 'https://www.nerdymisfits.com/assets/crew_crit.png');
+
+    const estSummary = `$${est.grandLow.toFixed(0)}–$${est.grandHigh.toFixed(0)} (70% Margin Base $${est.baseLow}–$${est.baseHigh}` +
+      (est.amsFee ? ` + $${est.amsFee} AMS` : '') +
+      (est.specialtyFee ? ` + $${est.specialtyFee} Specialty` : '') +
+      (est.isShipping ? ` + $${est.shipFee.toFixed(2)} USPS Shipping)` : ' + FREE Market Pickup)');
 
     const specParts = [
+      `Est. Quote (70% Margin): ${estSummary}`,
       `Size: ${studioState.scale}`,
-      `Finish: ${studioState.finish}`,
-      `Colors: ${colorSummary}`
+      `Fulfillment: ${studioState.fulfillment}`,
+      `Live Filaments: ${colorSummary}`
     ];
     if (studioState.engrave) specParts.push(`Size/Text Notes: ${studioState.engrave}`);
     if (studioState.note) specParts.push(`Idea: ${studioState.note}`);
@@ -903,7 +1318,7 @@
       name: `🎲 Custom Print Quote Request: ${studioState.title}`,
       price: 0,
       qty: 1,
-      image: studioState.photoDataUrl || 'https://www.nerdymisfits.com/assets/crew_crit.png',
+      image: quoteImg,
       meta: specParts.join(' • ')
     };
 
@@ -911,32 +1326,30 @@
       name: studioState.custName,
       email: studioState.custEmail || 'Phone Quote Requested',
       phone: studioState.custPhone || 'Email Quote Requested',
-      address: `Quote Preference: ${studioState.contactPref} | Size: ${studioState.scale} | Colors: ${colorSummary} | Idea: ${studioState.note || 'See attached photo'}`
+      address: `Quote Pref: ${studioState.contactPref} | Fulfillment: ${studioState.fulfillment} | Est: ${estSummary} | Filaments: ${colorSummary} | Idea: ${studioState.note || 'See attached photo'}`
     };
 
     try {
-      // 1. Stage the quote record in Supabase
       await window.sendMisfitOrderNotification({
         action: 'stage_checkout',
         orderId: quoteId,
         notifyEmail: 'nerdymisfitsnp@gmail.com',
         customer,
-        fulfillment: `🎲 Custom Quote (${studioState.contactPref})`,
+        fulfillment: `🎲 Custom Quote (${studioState.contactPref}) • ${studioState.fulfillment}`,
         items: [quoteItem],
         subtotal: 0,
         shipping: 0,
         totalCharged: 0,
-        freeMiniUnlocked: false
+        freeMiniUnlocked: est.freeHatchlingEligible
       });
 
-      // 2. Immediately trigger the email alert to nerdymisfitsnp@gmail.com so Crit gets the quote request right away!
       await window.sendMisfitOrderNotification({
         action: 'confirm_paid',
         orderId: quoteId,
         notifyEmail: 'nerdymisfitsnp@gmail.com',
         paymentStatus: 'CUSTOM QUOTE REQUEST (FOR CRIT)',
         customer,
-        fulfillment: `🎲 Custom Quote (${studioState.contactPref})`,
+        fulfillment: `🎲 Custom Quote (${studioState.contactPref}) • ${studioState.fulfillment}`,
         items: [quoteItem],
         subtotal: 0,
         shipping: 0,
@@ -951,11 +1364,14 @@
     const successBanner = document.getElementById('customQuoteSuccessBanner');
     if (successBanner) successBanner.style.display = 'block';
 
-    showToast('🎲 Custom Quote Request sent! Crit will reach out via email or phone with your quote!');
+    showToast('🎲 Custom Quote & Live Filament Specs sent to Crit! Expect your exact quote shortly!');
     if (typeof window.trackAnalyticsEvent === 'function') {
-      window.trackAnalyticsEvent('custom_quote_request', 'inky', studioState.title);
+      window.trackAnalyticsEvent('custom_quote_request', 'inky', `${studioState.title} (${estSummary})`);
     }
   };
+
+  // Initialize Live Filament Inventory right on startup
+  window.syncLiveFilamentInventory();
 
   // Cart State (Starts empty each time visited)
   let cart = [];
@@ -3266,19 +3682,25 @@
     if (tabRangeEl) tabRangeEl.textContent = formatDateRangeBanner(tabSlice);
     if (tabGridEl) tabGridEl.innerHTML = renderScheduleCardsHtml(tabSlice, todayIso);
 
-    // 3. Update Checkout Slide-Over Stash Pickup Dropdown (#cartFulfillmentSelect) with next 14 markets
-    const selectEl = document.getElementById('cartFulfillmentSelect');
-    if (selectEl) {
-      const currentVal = selectEl.value;
-      const pickupSlice = allUpcoming.slice(0, 14);
-      let optsHtml = `<option value="🚚 US Shipping">🚚 US Shipping (North Port Workshop)</option>`;
-      pickupSlice.forEach((ev) => {
-        optsHtml += `<option value="${escapeHtml(ev.pickupValue)}">${escapeHtml(ev.pickupOptionText)}</option>`;
-      });
-      selectEl.innerHTML = optsHtml;
-      if (currentVal && Array.from(selectEl.options).some((o) => o.value === currentVal)) {
-        selectEl.value = currentVal;
+    // 3. Update Checkout Slide-Over Stash Pickup Dropdown (#cartFulfillmentSelect) & Inky Step 4 Pickup Dropdown (#studioFulfillmentSelect)
+    const pickupSlice = allUpcoming.slice(0, 14);
+    let optsHtml = `<option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (USPS from North Port Workshop)</option>`;
+    pickupSlice.forEach((ev) => {
+      optsHtml += `<option value="${escapeHtml(ev.pickupValue)}" style="color:#fff;background:#0c101c;">${escapeHtml(ev.pickupOptionText)}</option>`;
+    });
+
+    ['cartFulfillmentSelect', 'studioFulfillmentSelect'].forEach((selId) => {
+      const selectEl = document.getElementById(selId);
+      if (selectEl) {
+        const currentVal = selectEl.value;
+        selectEl.innerHTML = optsHtml;
+        if (currentVal && Array.from(selectEl.options).some((o) => o.value === currentVal)) {
+          selectEl.value = currentVal;
+        }
       }
+    });
+    if (typeof window.updateStudioPreview === 'function') {
+      window.updateStudioPreview();
     }
   }
 
