@@ -442,7 +442,7 @@ function buildDirectEmailHtml(order, isCustomerCopy = false, inlineAssets = null
       <div style="background:#07222a;border:1px solid rgba(0,229,255,0.42);border-radius:14px;padding:13px;margin-bottom:12px;">
         <div style="font-size:10px;font-weight:900;color:#00e5ff;letter-spacing:1.1px;text-transform:uppercase;margin-bottom:5px;">📦 USPS SHIPPING DESTINATION</div>
         <div style="font-size:13.5px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(qEst?.shippingFullAddress || order.shippingAddress || 'Address on file')}</div>
-        <div style="font-size:11.5px;color:#a7f3d0;margin-top:4px;">Shipped with USPS tracking from North Port, FL Workshop</div>
+        <div style="font-size:11.5px;color:#fde047;font-weight:800;margin-top:4px;">⏱️ Est. 10-day turnaround • Shipped with USPS tracking from North Port, FL Workshop</div>
       </div>`;
 
   // Customer Contact & Mystery Hatchling Strip
@@ -551,7 +551,7 @@ function buildPlainTextEmail(order, pickupInfo, isCustomerCopy = false) {
     '',
     pickupInfo.isPickup
       ? `Pickup: ${pickupInfo.marketTitle}\nDate & Hours: ${pickupInfo.pickupDateLabel} • ${pickupInfo.pickupTimeWindow}\nAddress: ${pickupInfo.venueAddress}\nGoogle Maps: ${pickupInfo.googleMapsUrl}`
-      : `Fulfillment: ${order.fulfillment || 'US Shipping'}${order.shippingAddress ? `\nDetails: ${order.shippingAddress}` : ''}`,
+      : `Fulfillment: ${order.fulfillment || 'US Shipping'} (Est. 10-day turnaround)${order.shippingAddress ? `\nShip To: ${order.shippingAddress}` : ''}`,
     '',
     'Items:',
     itemsText || '- Custom 3D Print Order',

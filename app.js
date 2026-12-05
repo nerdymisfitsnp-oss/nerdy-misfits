@@ -702,18 +702,17 @@
     activeCategory: 'all'
   };
 
-  // 40% Gross Profit Margin Custom Print Pricing Engine:
-  // Retail = Direct Production Cost / (1 - 0.40) = Direct Cost / 0.60
-  // Note: Selecting 1 to 4 colors is INCLUDED ($0.00 per-color fee).
+  // Custom Print Pricing Engine (Lowered 20% before shipping):
+  // Selecting 1 to 4 colors is INCLUDED ($0.00 per-color fee).
   // Shipping uses ACTUAL USPS Ground Advantage Commercial postage from North Port, FL (34286)
-  // with NO inflated handling markup!
+  // with an estimated 10-day turnaround on shipped custom prints.
   const CUSTOM_PRINT_40_MARGIN_RATES = {
-    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 4.50,  byZone: { 1: 4.15, 2: 4.25, 3: 4.35, 4: 4.50, 5: 4.65, 6: 4.80, 7: 4.95, 8: 5.15 } }, // -> $5 – $7
-    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.25,  byZone: { 1: 4.65, 2: 4.85, 3: 5.05, 4: 5.25, 5: 5.45, 6: 5.65, 7: 5.90, 8: 6.15 } }, // -> $9 – $14
-    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 6.35,  byZone: { 1: 5.55, 2: 5.75, 3: 6.05, 4: 6.35, 5: 6.75, 6: 7.05, 7: 7.40, 8: 7.75 } }, // -> $16 – $24
-    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 8.50,  byZone: { 1: 7.15, 2: 7.45, 3: 7.95, 4: 8.50, 5: 9.15, 6: 9.75, 7: 10.45, 8: 11.25 } } // -> $30 – $53
+    mini:   { label: 'Mini (2"–4")',        baseLow: 4,  baseHigh: 6,  shipCost: 4.50,  byZone: { 1: 4.15, 2: 4.25, 3: 4.35, 4: 4.50, 5: 4.65, 6: 4.80, 7: 4.95, 8: 5.15 } },
+    small:  { label: 'Small (5"–8")',       baseLow: 7,  baseHigh: 11, shipCost: 5.25,  byZone: { 1: 4.65, 2: 4.85, 3: 5.05, 4: 5.25, 5: 5.45, 6: 5.65, 7: 5.90, 8: 6.15 } },
+    medium: { label: 'Medium (9"–14")',     baseLow: 13, baseHigh: 19, shipCost: 6.35,  byZone: { 1: 5.55, 2: 5.75, 3: 6.05, 4: 6.35, 5: 6.75, 6: 7.05, 7: 7.40, 8: 7.75 } },
+    large:  { label: 'Large XL (15"–24"+)', baseLow: 24, baseHigh: 42, shipCost: 8.50,  byZone: { 1: 7.15, 2: 7.45, 3: 7.95, 4: 8.50, 5: 9.15, 6: 9.75, 7: 10.45, 8: 11.25 } }
   };
-  const SPECIALTY_FILAMENT_DIRECT_COST = 1.20; // / 0.60 = +$2.00 specialty material upgrade (40% margin)
+  const SPECIALTY_FILAMENT_UPGRADE_FEE = 1.60; // 20% reduced from $2.00 specialty material upgrade
   const C21_SLOT_COLORS = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
   const C21_SLOT_LABELS = ['COLOR 1 • PRIMARY', 'COLOR 2 • SECONDARY', 'COLOR 3 • ACCENT', 'COLOR 4 • DETAIL'];
 
@@ -803,8 +802,8 @@
   function computeCustomPrintEstimate() {
     const scaleKey = (studioState.scaleConfirmed && studioState.scaleKey) ? studioState.scaleKey : 'medium';
     const tier = CUSTOM_PRINT_40_MARGIN_RATES[scaleKey] || CUSTOM_PRINT_40_MARGIN_RATES.medium;
-    const baseLow = Math.round(tier.directLow / 0.60);
-    const baseHigh = Math.round(tier.directHigh / 0.60);
+    const baseLow = tier.baseLow;
+    const baseHigh = tier.baseHigh;
 
     const chosen = studioState.selectedSlots.filter(Boolean);
     const colorCount = chosen.length;
@@ -812,7 +811,7 @@
     const amsFee = 0; // No $5 per-color fee — up to 4 colors included!
 
     const hasSpecialty = chosen.some((f) => Boolean(f.specialty));
-    const specialtyFee = hasSpecialty ? Math.round(SPECIALTY_FILAMENT_DIRECT_COST / 0.60) : 0;
+    const specialtyFee = hasSpecialty ? SPECIALTY_FILAMENT_UPGRADE_FEE : 0;
 
     const fulf = String(studioState.fulfillment || '📍 Free Pickup: SWFL Market Booth');
     const isShipping = fulf.toLowerCase().includes('us shipping') || (fulf.toLowerCase().includes('shipping') && !fulf.toLowerCase().includes('pickup'));
@@ -829,15 +828,15 @@
       if (zoneInfo && tier.byZone && tier.byZone[zoneInfo.zone]) {
         shipFee = tier.byZone[zoneInfo.zone];
         hasZipRate = true;
-        shipZoneLabel = `Actual Est. USPS Zone ${zoneInfo.zone} (${zip5 || stCode})`;
+        shipZoneLabel = `USPS Zone ${zoneInfo.zone} (${zip5 || stCode} • 10-Day Turnaround)`;
       } else {
         shipFee = tier.shipCost;
-        shipZoneLabel = `Actual Est. USPS Ground (${tier.label})`;
+        shipZoneLabel = `Est. USPS Ground (${tier.label} • 10-Day Turnaround)`;
       }
     }
 
-    const printLow = baseLow + amsFee + specialtyFee;
-    const printHigh = baseHigh + amsFee + specialtyFee;
+    const printLow = Math.round((baseLow + amsFee + specialtyFee) * 100) / 100;
+    const printHigh = Math.round((baseHigh + amsFee + specialtyFee) * 100) / 100;
     const grandLow = Math.round((printLow + shipFee) * 100) / 100;
     const grandHigh = Math.round((printHigh + shipFee) * 100) / 100;
 
@@ -1129,8 +1128,8 @@
     if (metaEl) metaEl.textContent = `${fil.type} • ${fil.extrusion} • ${fil.tag}`;
     if (noteEl) {
       noteEl.textContent = fil.image
-        ? `Actual spool & 3D-printed sample shown above! Tap Set C1–C4 below to assign (1+ color required, up to 4 included at no extra per-color fee).${fil.specialty ? ' (+$2 specialty filament finish)' : ''}`
-        : `Verified in-stock workshop filament (${fil.type}, ${fil.extrusion}). Tap Set C1–C4 below to assign (1+ color required, up to 4 included at no extra per-color fee).${fil.specialty ? ' (+$2 specialty filament finish)' : ''}`;
+        ? `Actual spool & 3D-printed sample shown above! Tap Set C1–C4 below to assign (1+ color required, up to 4 included at no extra per-color fee).${fil.specialty ? ' (+$1.60 specialty filament finish)' : ''}`
+        : `Verified in-stock workshop filament (${fil.type}, ${fil.extrusion}). Tap Set C1–C4 below to assign (1+ color required, up to 4 included at no extra per-color fee).${fil.specialty ? ' (+$1.60 specialty filament finish)' : ''}`;
     }
 
     if (assignRow) {
@@ -1385,8 +1384,8 @@
     if (shipLiveBox && est.isShipping) {
       const destLoc = [studioState.shipCity, studioState.shipState, studioState.shipZip].filter(Boolean).join(', ');
       shipLiveBox.innerHTML = est.hasZipRate
-        ? `📦 <strong style="color:#39ff14;">Actual Est. Shipping: +$${est.shipFee.toFixed(2)}</strong> (${escapeHtml(est.shipZoneLabel)}${destLoc ? ` → ${escapeHtml(destLoc)}` : ''}) — updated total: <strong style="color:#fff;">${fmtEst(est.grandLow)} – ${fmtEst(est.grandHigh)}</strong>`
-        : `📍 Enter your 5-digit ZIP code above for exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${escapeHtml(est.tier.label)}).`;
+        ? `📦 <strong style="color:#39ff14;">Actual Est. Shipping: +$${est.shipFee.toFixed(2)}</strong> (${escapeHtml(est.shipZoneLabel)}${destLoc ? ` → ${escapeHtml(destLoc)}` : ''}) — updated total: <strong style="color:#fff;">${fmtEst(est.grandLow)} – ${fmtEst(est.grandHigh)}</strong><br/><span style="color:#fde047;font-weight:700;">⏱️ Est. 10-day turnaround on shipped custom prints.</span>`
+        : `📍 Enter your 5-digit ZIP code above for exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${escapeHtml(est.tier.label)}).<br/><span style="color:#fde047;font-weight:700;">⏱️ Est. 10-day turnaround on shipped custom prints.</span>`;
     }
 
     const ctaText = document.getElementById('submitCustomQuoteBtnText');
@@ -3582,6 +3581,7 @@
         <div style="background:rgba(0,229,255,0.1);border:1px solid rgba(0,229,255,0.4);border-radius:14px;padding:12px;margin-bottom:12px;font-size:12.5px;color:#e2e8f0;">
           <div style="font-size:10px;font-weight:900;color:#00e5ff;letter-spacing:1.1px;margin-bottom:4px;">📦 USPS SHIPPING DESTINATION</div>
           <strong style="color:#fff;">${escapeHtml(qEst?.shippingFullAddress || shippingAddress || fulfillment || 'US Shipping')}</strong>
+          <div style="font-size:11px;color:#fde047;font-weight:800;margin-top:4px;">⏱️ Est. 10-day turnaround • Shipped with USPS tracking from North Port, FL</div>
         </div>`;
 
     window.__nmLastReceiptOrderData = orderData;
@@ -4263,7 +4263,7 @@
       studioOptsHtml += opt;
     });
     // Put Free SWFL Market Pickup first on Inky Step 4 so base pricing stays at $0 shipping until US Shipping is chosen!
-    studioOptsHtml += `<option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (Adds Actual Est. USPS Shipping)</option>`;
+    studioOptsHtml += `<option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (10-Day Turnaround • Adds Actual Est. USPS)</option>`;
 
     const cartSel = document.getElementById('cartFulfillmentSelect');
     if (cartSel) {
