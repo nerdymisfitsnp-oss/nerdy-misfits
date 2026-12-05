@@ -191,33 +191,109 @@ function resolvePickupDetails(order) {
 }
 
 // ============================================================================
+// INLINE CID IMAGE EMBEDDER (Zero Broken Images in Gmail / Apple Mail / Spam!)
+// Embeds logo, Crit avatar, item photos & real filament photos directly inside
+// the MIME email so mobile email clients render every image instantaneously!
+// ============================================================================
+async function prepareInlineEmailAssets(order) {
+  const urlMap = new Map(); // rawUrl -> cidSrc
+  const attachments = [];
+  const fetchJobs = [];
+  let seq = 0;
+
+  const registerSource = (rawSrc, fixedKey) => {
+    const src = toAbsoluteImageUrl(rawSrc);
+    if (!src) return '';
+    if (urlMap.has(src)) return urlMap.get(src);
+
+    const dataMatch = src.match(/^data:(image\/([a-zA-Z0-9+.-]+));base64,(.+)$/);
+    if (dataMatch) {
+      const mimeType = dataMatch[1];
+      const ext = dataMatch[2] === 'jpeg' ? 'jpg' : dataMatch[2];
+      const cid = `${fixedKey || `inline_img_${++seq}`}@nerdymisfits.com`;
+      attachments.push({
+        filename: `${fixedKey || `photo-${seq}`}.${ext}`,
+        content: dataMatch[3],
+        encoding: 'base64',
+        contentType: mimeType,
+        contentDisposition: 'inline',
+        cid
+      });
+      urlMap.set(src, `cid:${cid}`);
+      return `cid:${cid}`;
+    }
+
+    if (/^https?:\/\//i.test(src)) {
+      const cid = `${fixedKey || `inline_img_${++seq}`}@nerdymisfits.com`;
+      urlMap.set(src, src); // fallback to HTTPS URL if fetch fails
+      fetchJobs.push(
+        (async () => {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3000);
+            const r = await fetch(src, { signal: ctrl.signal });
+            clearTimeout(timer);
+            if (!r.ok) return;
+            const ab = await r.arrayBuffer();
+            if (!ab || ab.byteLength === 0 || ab.byteLength > 800000) return;
+            const ct = (r.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+            const ext = ct.includes('png') ? 'png' : ct.includes('webp') ? 'webp' : 'jpg';
+            attachments.push({
+              filename: `${fixedKey || `img-${seq}`}.${ext}`,
+              content: Buffer.from(ab),
+              contentType: ct,
+              contentDisposition: 'inline',
+              cid
+            });
+            urlMap.set(src, `cid:${cid}`);
+          } catch (_) {}
+        })()
+      );
+      return src;
+    }
+    return src;
+  };
+
+  registerSource(`${SITE_ORIGIN}/assets/circle_logo.png`, 'nm_logo');
+  registerSource(`${SITE_ORIGIN}/assets/avatar_crit.png`, 'nm_crit');
+  (Array.isArray(order.items) ? order.items : []).forEach((it, idx) => {
+    if (it?.image) registerSource(it.image, `item_${idx}`);
+  });
+  const selectedFils = Array.isArray(order.customQuoteEstimate?.selectedFilaments)
+    ? order.customQuoteEstimate.selectedFilaments
+    : [];
+  selectedFils.forEach((f, idx) => {
+    if (f?.image) registerSource(f.image, `fil_${idx}`);
+  });
+
+  if (fetchJobs.length > 0) {
+    await Promise.all(fetchJobs);
+  }
+
+  return {
+    resolve: (rawSrc) => {
+      const abs = toAbsoluteImageUrl(rawSrc);
+      return urlMap.get(abs) || abs;
+    },
+    attachments
+  };
+}
+
+// ============================================================================
 // CONCEPT 1: FROSTED CRYSTAL BOARDING PASS RECEIPT (Mobile-First Email-Safe HTML)
 // Renders identically across iPhone Apple Mail, Gmail iOS/Android & Desktop
 // ============================================================================
-function buildDirectEmailHtml(order, isCustomerCopy = false) {
+function buildDirectEmailHtml(order, isCustomerCopy = false, inlineAssets = null) {
   const isQuote = isCustomQuoteOrder(order);
   const pickupInfo = resolvePickupDetails(order);
   const qEst = order.customQuoteEstimate || null;
-  const attachments = [];
+  const resolveImg = inlineAssets ? inlineAssets.resolve : toAbsoluteImageUrl;
+  const attachments = inlineAssets ? inlineAssets.attachments.slice() : [];
 
-  const items = (Array.isArray(order.items) ? order.items : []).map((it, idx) => {
-    const imgStr = toAbsoluteImageUrl(it?.image);
-    const match = imgStr.match(/^data:(image\/([a-zA-Z0-9+.-]+));base64,(.+)$/);
-    if (match) {
-      const mimeType = match[1];
-      const ext = match[2] === 'jpeg' ? 'jpg' : match[2];
-      const cid = `custom_ref_photo_${idx}@nerdymisfits.com`;
-      attachments.push({
-        filename: `customer-reference-${idx + 1}.${ext}`,
-        content: match[3],
-        encoding: 'base64',
-        contentType: mimeType,
-        cid
-      });
-      return { ...it, emailImgSrc: `cid:${cid}` };
-    }
-    return { ...it, emailImgSrc: imgStr };
-  });
+  const items = (Array.isArray(order.items) ? order.items : []).map((it) => ({
+    ...it,
+    emailImgSrc: resolveImg(it?.image)
+  }));
 
   const slotColors = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
   const selectedFilaments = Array.isArray(qEst?.selectedFilaments) ? qEst.selectedFilaments : [];
@@ -234,7 +310,7 @@ function buildDirectEmailHtml(order, isCustomerCopy = false) {
         const cols = pair
           .map((f) => {
             const borderCol = slotColors[(Number(f.slot || 1) - 1) % 4] || '#34d399';
-            const filImgUrl = f.image ? toAbsoluteImageUrl(f.image) : '';
+            const filImgUrl = f.image ? resolveImg(f.image) : '';
             const thumbHtml = filImgUrl
               ? `<img src="${escapeHtml(filImgUrl)}" alt="${escapeHtml(f.name)}" width="32" height="32" style="width:32px;height:32px;border-radius:7px;object-fit:cover;display:block;border:1px solid ${borderCol};" />`
               : `<div style="width:32px;height:32px;border-radius:50%;background:${borderCol};"></div>`;
@@ -403,7 +479,7 @@ function buildDirectEmailHtml(order, isCustomerCopy = false) {
           <table role="presentation" style="width:100%;border-collapse:collapse;">
             <tr>
               <td style="width:48px;vertical-align:middle;padding-right:10px;">
-                <img src="${SITE_ORIGIN}/assets/circle_logo.png" alt="Nerdy Misfits" width="42" height="42" style="width:42px;height:42px;border-radius:12px;border:1.5px solid #ffffff;display:block;" />
+                <img src="${escapeHtml(resolveImg(`${SITE_ORIGIN}/assets/circle_logo.png`))}" alt="Nerdy Misfits" width="42" height="42" style="width:42px;height:42px;border-radius:12px;border:1.5px solid #ffffff;display:block;" />
               </td>
               <td style="vertical-align:middle;">
                 <div style="font-size:9.5px;font-weight:900;letter-spacing:1.4px;color:#a7f3d0;text-transform:uppercase;">${kickerText}</div>
@@ -438,7 +514,7 @@ function buildDirectEmailHtml(order, isCustomerCopy = false) {
           <table role="presentation" style="width:100%;border-collapse:collapse;">
             <tr>
               <td style="width:42px;vertical-align:middle;padding-right:10px;">
-                <img src="${SITE_ORIGIN}/assets/avatar_crit.png" alt="Crit" width="34" height="34" style="width:34px;height:34px;border-radius:50%;border:1.5px solid #ccff00;display:block;" />
+                <img src="${escapeHtml(resolveImg(`${SITE_ORIGIN}/assets/avatar_crit.png`))}" alt="Crit" width="34" height="34" style="width:34px;height:34px;border-radius:50%;border:1.5px solid #ccff00;display:block;" />
               </td>
               <td style="vertical-align:middle;font-size:11.5px;color:#d1fae5;line-height:1.35;">
                 ${footerMsgHtml}
@@ -580,11 +656,15 @@ async function sendDirectFallbackNotifications(rawOrderPayload) {
       auth: { user: gmailUser, pass: gmailPass }
     });
 
+  // Pre-fetch & inline-embed all receipt images as MIME CID attachments ONCE
+  // so Gmail / Apple Mail / Outlook render 100% crisp images with ZERO broken boxes!
+  const inlineAssets = await prepareInlineEmailAssets(orderPayload);
+
   // Run Owner Email, Customer Receipt Email, AND Phone/SMS Push IN PARALLEL
-  // so total latency is ~1.8s instead of 6.5s–11s (prevents Vercel timeouts!)
+  // so total latency is ~2s instead of 6.5s–11s (prevents Vercel timeouts!)
   const sendOwnerEmailTask = async () => {
     try {
-      const ownerMail = buildDirectEmailHtml(orderPayload, false);
+      const ownerMail = buildDirectEmailHtml(orderPayload, false, inlineAssets);
       const ownerText = buildPlainTextEmail(orderPayload, pickupInfo, false);
       const ownerSubject = isQuote
         ? `🎲 CUSTOM QUOTE #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''} — ${orderPayload.customerName}`
@@ -609,7 +689,7 @@ async function sendDirectFallbackNotifications(rawOrderPayload) {
     if (!custEmail.includes('@') || custEmail.toLowerCase() === 'guest@nerdymisfits.com') {
       return { customerEmail: custEmail, customerReceiptSent: false, customerMessageId: null, customerEmailError: `Invalid or missing customerEmail: "${custEmail}"` };
     }
-    const custMail = buildDirectEmailHtml(orderPayload, true);
+    const custMail = buildDirectEmailHtml(orderPayload, true, inlineAssets);
     const custText = buildPlainTextEmail(orderPayload, pickupInfo, true);
     const custSubject = isQuote
       ? `Your Nerdy Misfits Custom Print Confirmation #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''}`

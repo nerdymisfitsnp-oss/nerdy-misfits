@@ -1215,16 +1215,16 @@
                       Pickup Location (Free $0) or US Shipping (Updates Estimate Live!):
                     </label>
                     <select id="studioFulfillmentSelect" class="duo-input" onchange="updateStudioPreview()" style="border-color:rgba(52,211,153,0.65);color:#6ee7b7;font-weight:800;">
-                      <option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (USPS from North Port Workshop)</option>
                       <option value="📍 Free Pickup: SWFL Market Booth" style="color:#fff;background:#0c101c;">📍 Free SWFL Market Booth Pickup ($0.00)</option>
+                      <option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (Adds Actual Est. USPS Shipping)</option>
                     </select>
                   </div>
 
                   <!-- US SHIPPING ADDRESS & LIVE USPS ZONE PRICING BOX (Auto-shows when US Shipping is selected!) -->
-                  <div id="studioShippingAddressWrap" style="background:rgba(0,229,255,0.08);border:1.5px solid rgba(0,229,255,0.42);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;">
+                  <div id="studioShippingAddressWrap" style="background:rgba(0,229,255,0.08);border:1.5px solid rgba(0,229,255,0.42);border-radius:14px;padding:11px 12px;display:none;flex-direction:column;gap:8px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                      <span style="font-size:0.73rem;font-weight:900;color:#00e5ff;letter-spacing:0.04em;">📦 SHIPPING ADDRESS (FOR USPS QUOTE &amp; DELIVERY)</span>
-                      <span id="studioShipRateBadge" style="font-family:var(--font-mono);font-size:0.7rem;font-weight:900;color:#39ff14;background:rgba(57,255,20,0.14);border:1px solid rgba(57,255,20,0.5);padding:2px 8px;border-radius:999px;">+$7.99 Est. USPS</span>
+                      <span style="font-size:0.73rem;font-weight:900;color:#00e5ff;letter-spacing:0.04em;">📦 SHIPPING ADDRESS (FOR ACTUAL USPS RATE)</span>
+                      <span id="studioShipRateBadge" style="font-family:var(--font-mono);font-size:0.7rem;font-weight:900;color:#39ff14;background:rgba(57,255,20,0.14);border:1px solid rgba(57,255,20,0.5);padding:2px 8px;border-radius:999px;">+$6.35 Est. USPS</span>
                     </div>
                     <input type="text" id="studioShipStreet" class="duo-input" placeholder="🏠 Street Address (e.g. 123 Main St, Apt 4) *" oninput="updateStudioPreview()" style="font-size:0.82rem;padding:8px 11px;" />
                     <div style="display:grid;grid-template-columns:1.3fr 0.65fr 0.9fr;gap:6px;">
@@ -1995,9 +1995,9 @@
        ==================================================================== -->
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
-  <script src="catalog-data.js?v=20261205d"></script>
-  <script src="filament-inventory-data.js?v=20261205d"></script>
-  <script src="app.js?v=20261205d"></script>
+  <script src="catalog-data.js?v=20261205e"></script>
+  <script src="filament-inventory-data.js?v=20261205e"></script>
+  <script src="app.js?v=20261205e"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>

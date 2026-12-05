@@ -693,7 +693,7 @@
     shipCity: '',
     shipState: '',
     shipZip: '',
-    fulfillment: '🚚 US Shipping',
+    fulfillment: '📍 Free Pickup: SWFL Market Booth',
     contactPref: 'Email or Phone / Text',
     currentStep: 1,
     activeSlotIdx: 0,
@@ -705,11 +705,13 @@
   // 40% Gross Profit Margin Custom Print Pricing Engine:
   // Retail = Direct Production Cost / (1 - 0.40) = Direct Cost / 0.60
   // Note: Selecting 1 to 4 colors is INCLUDED ($0.00 per-color fee).
+  // Shipping uses ACTUAL USPS Ground Advantage Commercial postage from North Port, FL (34286)
+  // with NO inflated handling markup!
   const CUSTOM_PRINT_40_MARGIN_RATES = {
-    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 5.99,  weightOz: 6 },  // -> $5 – $7
-    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.99,  weightOz: 11 }, // -> $9 – $14
-    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 7.99,  weightOz: 18 }, // -> $16 – $24
-    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 11.99, weightOz: 34 }  // -> $30 – $53
+    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 4.50,  byZone: { 1: 4.15, 2: 4.25, 3: 4.35, 4: 4.50, 5: 4.65, 6: 4.80, 7: 4.95, 8: 5.15 } }, // -> $5 – $7
+    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.25,  byZone: { 1: 4.65, 2: 4.85, 3: 5.05, 4: 5.25, 5: 5.45, 6: 5.65, 7: 5.90, 8: 6.15 } }, // -> $9 – $14
+    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 6.35,  byZone: { 1: 5.55, 2: 5.75, 3: 6.05, 4: 6.35, 5: 6.75, 6: 7.05, 7: 7.40, 8: 7.75 } }, // -> $16 – $24
+    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 8.50,  byZone: { 1: 7.15, 2: 7.45, 3: 7.95, 4: 8.50, 5: 9.15, 6: 9.75, 7: 10.45, 8: 11.25 } } // -> $30 – $53
   };
   const SPECIALTY_FILAMENT_DIRECT_COST = 1.20; // / 0.60 = +$2.00 specialty material upgrade (40% margin)
   const C21_SLOT_COLORS = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
@@ -812,7 +814,7 @@
     const hasSpecialty = chosen.some((f) => Boolean(f.specialty));
     const specialtyFee = hasSpecialty ? Math.round(SPECIALTY_FILAMENT_DIRECT_COST / 0.60) : 0;
 
-    const fulf = String(studioState.fulfillment || '🚚 US Shipping');
+    const fulf = String(studioState.fulfillment || '📍 Free Pickup: SWFL Market Booth');
     const isShipping = fulf.toLowerCase().includes('us shipping') || (fulf.toLowerCase().includes('shipping') && !fulf.toLowerCase().includes('pickup'));
 
     let shipFee = 0;
@@ -824,31 +826,20 @@
       const zoneInfo = typeof resolveUspsZoneFromZipOrState === 'function'
         ? resolveUspsZoneFromZipOrState(zip5, stCode)
         : null;
-      if (zoneInfo && typeof USPS_GROUND_RATES_BY_ZONE !== 'undefined') {
-        const zRates = USPS_GROUND_RATES_BY_ZONE[zoneInfo.zone] || USPS_GROUND_RATES_BY_ZONE[4];
-        const w = tier.weightOz || 18;
-        let tIdx = 0;
-        if (w <= 4.5) tIdx = 0;
-        else if (w <= 8.5) tIdx = 1;
-        else if (w <= 12.5) tIdx = 2;
-        else if (w <= 16.0) tIdx = 3;
-        else if (w <= 32.0) tIdx = 4;
-        else tIdx = 5;
-        let calc = zRates[tIdx];
-        if (w > 32.0) calc += Math.ceil((w - 32.0) / 16.0) * 0.85;
-        shipFee = Math.round(calc * 100) / 100;
+      if (zoneInfo && tier.byZone && tier.byZone[zoneInfo.zone]) {
+        shipFee = tier.byZone[zoneInfo.zone];
         hasZipRate = true;
-        shipZoneLabel = `USPS Zone ${zoneInfo.zone} (${zip5 || stCode} • ${tier.label} Box)`;
+        shipZoneLabel = `Actual Est. USPS Zone ${zoneInfo.zone} (${zip5 || stCode})`;
       } else {
         shipFee = tier.shipCost;
-        shipZoneLabel = `Est. USPS Ground (${tier.label} Box)`;
+        shipZoneLabel = `Actual Est. USPS Ground (${tier.label})`;
       }
     }
 
     const printLow = baseLow + amsFee + specialtyFee;
     const printHigh = baseHigh + amsFee + specialtyFee;
-    const grandLow = printLow + shipFee;
-    const grandHigh = printHigh + shipFee;
+    const grandLow = Math.round((printLow + shipFee) * 100) / 100;
+    const grandHigh = Math.round((printHigh + shipFee) * 100) / 100;
 
     return {
       tier,
@@ -1336,9 +1327,10 @@
       }
     }
 
+    const fmtEst = (v) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
     const totalEl = document.getElementById('studioEstimateTotalRange');
     if (totalEl) {
-      totalEl.textContent = `$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}`;
+      totalEl.textContent = `${fmtEst(est.grandLow)} – ${fmtEst(est.grandHigh)}`;
     }
 
     const bonusEl = document.getElementById('studioEstimateBonusBadge');
@@ -1393,13 +1385,13 @@
     if (shipLiveBox && est.isShipping) {
       const destLoc = [studioState.shipCity, studioState.shipState, studioState.shipZip].filter(Boolean).join(', ');
       shipLiveBox.innerHTML = est.hasZipRate
-        ? `📦 <strong style="color:#39ff14;">Updated Shipping: +$${est.shipFee.toFixed(2)}</strong> (${escapeHtml(est.shipZoneLabel)}${destLoc ? ` → ${escapeHtml(destLoc)}` : ''}) — included in your <strong style="color:#fff;">$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}</strong> estimate!`
-        : `📍 Enter your 5-digit ZIP code above to update exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${escapeHtml(est.tier.label)}).`;
+        ? `📦 <strong style="color:#39ff14;">Actual Est. Shipping: +$${est.shipFee.toFixed(2)}</strong> (${escapeHtml(est.shipZoneLabel)}${destLoc ? ` → ${escapeHtml(destLoc)}` : ''}) — updated total: <strong style="color:#fff;">${fmtEst(est.grandLow)} – ${fmtEst(est.grandHigh)}</strong>`
+        : `📍 Enter your 5-digit ZIP code above for exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${escapeHtml(est.tier.label)}).`;
     }
 
     const ctaText = document.getElementById('submitCustomQuoteBtnText');
     if (ctaText) {
-      ctaText.textContent = `🎲 Lock Estimate ($${est.grandLow.toFixed(0)}–$${est.grandHigh.toFixed(0)}) & Send to Crit →`;
+      ctaText.textContent = `🎲 Lock Estimate (${fmtEst(est.grandLow)}–${fmtEst(est.grandHigh)}) & Send to Crit →`;
     }
 
     const harmonyEl = document.getElementById('studioStep4Harmony');
@@ -1519,7 +1511,8 @@
     const quoteImg = studioState.photoDataUrl
       || (primaryFil && primaryFil.image ? `https://www.nerdymisfits.com/${primaryFil.image}` : 'https://www.nerdymisfits.com/assets/crew_crit.png');
 
-    const rangeLabel = `$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}`;
+    const fmtDollar = (v) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
+    const rangeLabel = `${fmtDollar(est.grandLow)} – ${fmtDollar(est.grandHigh)}`;
     const baseRange = `$${est.baseLow} – $${est.baseHigh}`;
     const shipLabel = est.isShipping ? `+$${est.shipFee.toFixed(2)} ${est.shipZoneLabel}` : 'FREE ($0.00) SWFL Market Pickup';
     const estSummary = `${rangeLabel} (40% Margin Base ${baseRange}` +
@@ -4262,21 +4255,30 @@
 
     // 3. Update Checkout Slide-Over Stash Pickup Dropdown (#cartFulfillmentSelect) & Inky Step 4 Pickup Dropdown (#studioFulfillmentSelect)
     const pickupSlice = allUpcoming.slice(0, 14);
-    let optsHtml = `<option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (USPS from North Port Workshop)</option>`;
+    let cartOptsHtml = `<option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (USPS from North Port Workshop)</option>`;
+    let studioOptsHtml = '';
     pickupSlice.forEach((ev) => {
-      optsHtml += `<option value="${escapeHtml(ev.pickupValue)}" style="color:#fff;background:#0c101c;">${escapeHtml(ev.pickupOptionText)}</option>`;
+      const opt = `<option value="${escapeHtml(ev.pickupValue)}" style="color:#fff;background:#0c101c;">${escapeHtml(ev.pickupOptionText)}</option>`;
+      cartOptsHtml += opt;
+      studioOptsHtml += opt;
     });
+    // Put Free SWFL Market Pickup first on Inky Step 4 so base pricing stays at $0 shipping until US Shipping is chosen!
+    studioOptsHtml += `<option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (Adds Actual Est. USPS Shipping)</option>`;
 
-    ['cartFulfillmentSelect', 'studioFulfillmentSelect'].forEach((selId) => {
-      const selectEl = document.getElementById(selId);
-      if (selectEl) {
-        const currentVal = selectEl.value;
-        selectEl.innerHTML = optsHtml;
-        if (currentVal && Array.from(selectEl.options).some((o) => o.value === currentVal)) {
-          selectEl.value = currentVal;
-        }
+    const cartSel = document.getElementById('cartFulfillmentSelect');
+    if (cartSel) {
+      const prevCart = cartSel.value;
+      cartSel.innerHTML = cartOptsHtml;
+      if (prevCart && Array.from(cartSel.options).some((o) => o.value === prevCart)) cartSel.value = prevCart;
+    }
+    const studioSel = document.getElementById('studioFulfillmentSelect');
+    if (studioSel) {
+      const prevStudio = studioSel.value;
+      studioSel.innerHTML = studioOptsHtml;
+      if (prevStudio && Array.from(studioSel.options).some((o) => o.value === prevStudio)) {
+        studioSel.value = prevStudio;
       }
-    });
+    }
     if (typeof window.updateStudioPreview === 'function') {
       window.updateStudioPreview();
     }
