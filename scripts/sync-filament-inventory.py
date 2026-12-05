@@ -41,6 +41,7 @@ TYPO_MAP = {
     "RAINBOW GLODEN SERIES": "RAINBOW GOLDEN SERIES",
     "FLORESCENT YELLOW": "FLUORESCENT YELLOW",
     "FUSCHIA": "FUCHSIA",
+    "TRI_EXTRUSION": "TRI-EXTRUSION",
 }
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -123,7 +124,7 @@ def build_categories(color: str, ftype: str, ext: str):
         tags.append("silk")
     if "glow" in cl or "gid" in cl:
         tags.append("glow")
-    if "tri" in el or "coextrusion" in el:
+    if "tri" in el or "quad" in el or "dual" in el or "coextrusion" in el:
         tags.append("multi")
     if "gradient" in el or "rainbow" in cl:
         tags.append("rainbow")
@@ -155,16 +156,22 @@ def format_display_name(color: str) -> str:
 
 def compute_short_tag(color: str, ftype: str, ext: str) -> str:
     cl, tl, el = color.lower(), ftype.lower(), ext.lower()
+    if "quad" in el and "silk" in tl:
+        return "Quad-Silk"
+    if "quad" in el:
+        return "Quad-Color"
     if "tri" in el and "silk" in tl:
         return "Tri-Silk"
     if "glow" in cl and "starry" in cl:
         return "Glow+Sparkle"
     if "glow" in cl or "gid" in cl:
         return "Glow-in-Dark"
-    if "coextrusion" in el and "silk" in tl:
+    if ("coextrusion" in el or "dual" in el) and "silk" in tl:
         return "Dual-Silk"
-    if "coextrusion" in el and "matte" in cl:
+    if ("coextrusion" in el or "dual" in el) and "matte" in cl:
         return "Matte Dual"
+    if "dual" in el:
+        return "Dual-Color"
     if "gradient" in el and "silk" in tl:
         return "Silk Rainbow"
     if "gradient" in el or "rainbow" in cl:
@@ -261,7 +268,7 @@ def parse_sheet_html(html_text: str, image_resolver):
 
         cl, tl, el = color.lower(), ftype.lower(), ext.lower()
         specialty = any([
-            "tri" in el, "glow" in cl, "gid" in cl, "wood" in tl,
+            "tri" in el, "quad" in el, "glow" in cl, "gid" in cl, "wood" in tl,
             "tpu" in tl, "petg" in tl, "diamond" in tl, "stardust" in cl, "rainbow" in cl,
         ])
 
