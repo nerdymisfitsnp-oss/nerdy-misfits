@@ -2392,7 +2392,20 @@
   }
 
   const ANALYTICS_QUEUE_KEY = 'nm_pending_analytics_queue';
+  const ANALYTICS_FRESH_START_ISO = '2026-12-05T19:45:00.000Z';
+  const ANALYTICS_RESET_VERSION = '2026-12-05-fresh-v1';
   let supabaseQuotaRestricted = false;
+
+  // One-time browser-side fresh traffic reset so visitors start fresh from Dec 5, 2026
+  try {
+    if (localStorage.getItem('nm_analytics_reset_ver') !== ANALYTICS_RESET_VERSION) {
+      localStorage.removeItem(ANALYTICS_QUEUE_KEY);
+      sessionStorage.removeItem('nm_visitor_session');
+      visitorSessionId = 'sess-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+      sessionStorage.setItem('nm_visitor_session', visitorSessionId);
+      localStorage.setItem('nm_analytics_reset_ver', ANALYTICS_RESET_VERSION);
+    }
+  } catch (_) {}
 
   function loadPendingAnalyticsQueue() {
     try {
@@ -2981,10 +2994,16 @@
   };
 
   window.renderAdminAnalytics = function () {
-    // 1. Filter to 100% real visitor events (exclude initial seeded demo sessions)
-    const allRealEvents = (adminAnalyticsCache || []).filter(
-      (e) => e && e.session_id && !/^sess-10[1-8]$/.test(String(e.session_id))
+    // 1. Filter to 100% real visitor events starting fresh from ANALYTICS_FRESH_START_ISO (Dec 5, 2026)
+    const freshCutoffMs = Math.max(
+      Date.parse(ANALYTICS_FRESH_START_ISO),
+      Number(localStorage.getItem('nm_analytics_custom_cutoff_ms') || 0)
     );
+    const allRealEvents = (adminAnalyticsCache || []).filter((e) => {
+      if (!e || !e.session_id || /^sess-10[1-8]$/.test(String(e.session_id))) return false;
+      const evMs = e.created_at ? Date.parse(e.created_at) : 0;
+      return evMs >= freshCutoffMs;
+    });
 
     // 2. Filter to 100% real paid orders (exclude unpaid checkouts & NM-TEST seeded orders)
     const allRealPaidOrders = (adminOrdersCache || []).filter(
