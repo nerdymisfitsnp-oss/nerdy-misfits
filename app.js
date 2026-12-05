@@ -689,6 +689,10 @@
     custName: '',
     custEmail: '',
     custPhone: '',
+    shipStreet: '',
+    shipCity: '',
+    shipState: '',
+    shipZip: '',
     fulfillment: '🚚 US Shipping',
     contactPref: 'Email or Phone / Text',
     currentStep: 1,
@@ -702,10 +706,10 @@
   // Retail = Direct Production Cost / (1 - 0.40) = Direct Cost / 0.60
   // Note: Selecting 1 to 4 colors is INCLUDED ($0.00 per-color fee).
   const CUSTOM_PRINT_40_MARGIN_RATES = {
-    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 5.99 }, // -> $5 – $7
-    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.99 }, // -> $9 – $14
-    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 7.99 }, // -> $16 – $24
-    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 11.99 } // -> $30 – $53
+    mini:   { label: 'Mini (2"–4")',        directLow: 2.70,  directHigh: 4.20,  shipCost: 5.99,  weightOz: 6 },  // -> $5 – $7
+    small:  { label: 'Small (5"–8")',       directLow: 5.40,  directHigh: 8.40,  shipCost: 5.99,  weightOz: 11 }, // -> $9 – $14
+    medium: { label: 'Medium (9"–14")',     directLow: 9.60,  directHigh: 14.40, shipCost: 7.99,  weightOz: 18 }, // -> $16 – $24
+    large:  { label: 'Large XL (15"–24"+)', directLow: 18.00, directHigh: 31.50, shipCost: 11.99, weightOz: 34 }  // -> $30 – $53
   };
   const SPECIALTY_FILAMENT_DIRECT_COST = 1.20; // / 0.60 = +$2.00 specialty material upgrade (40% margin)
   const C21_SLOT_COLORS = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
@@ -810,7 +814,36 @@
 
     const fulf = String(studioState.fulfillment || '🚚 US Shipping');
     const isShipping = fulf.toLowerCase().includes('us shipping') || (fulf.toLowerCase().includes('shipping') && !fulf.toLowerCase().includes('pickup'));
-    const shipFee = isShipping ? tier.shipCost : 0;
+
+    let shipFee = 0;
+    let shipZoneLabel = '';
+    let hasZipRate = false;
+    if (isShipping) {
+      const zip5 = String(studioState.shipZip || '').replace(/\D/g, '').slice(0, 5);
+      const stCode = String(studioState.shipState || '').trim().toUpperCase();
+      const zoneInfo = typeof resolveUspsZoneFromZipOrState === 'function'
+        ? resolveUspsZoneFromZipOrState(zip5, stCode)
+        : null;
+      if (zoneInfo && typeof USPS_GROUND_RATES_BY_ZONE !== 'undefined') {
+        const zRates = USPS_GROUND_RATES_BY_ZONE[zoneInfo.zone] || USPS_GROUND_RATES_BY_ZONE[4];
+        const w = tier.weightOz || 18;
+        let tIdx = 0;
+        if (w <= 4.5) tIdx = 0;
+        else if (w <= 8.5) tIdx = 1;
+        else if (w <= 12.5) tIdx = 2;
+        else if (w <= 16.0) tIdx = 3;
+        else if (w <= 32.0) tIdx = 4;
+        else tIdx = 5;
+        let calc = zRates[tIdx];
+        if (w > 32.0) calc += Math.ceil((w - 32.0) / 16.0) * 0.85;
+        shipFee = Math.round(calc * 100) / 100;
+        hasZipRate = true;
+        shipZoneLabel = `USPS Zone ${zoneInfo.zone} (${zip5 || stCode} • ${tier.label} Box)`;
+      } else {
+        shipFee = tier.shipCost;
+        shipZoneLabel = `Est. USPS Ground (${tier.label} Box)`;
+      }
+    }
 
     const printLow = baseLow + amsFee + specialtyFee;
     const printHigh = baseHigh + amsFee + specialtyFee;
@@ -828,6 +861,8 @@
       specialtyFee,
       isShipping,
       shipFee,
+      shipZoneLabel,
+      hasZipRate,
       printLow,
       printHigh,
       grandLow,
@@ -835,6 +870,29 @@
       freeHatchlingEligible: printLow >= 25
     };
   }
+
+  let lastStudioZipLookup = '';
+  window.onStudioZipInput = async function (val) {
+    updateStudioPreview();
+    const zip5 = String(val || '').replace(/\D/g, '').slice(0, 5);
+    if (zip5.length === 5 && zip5 !== lastStudioZipLookup) {
+      lastStudioZipLookup = zip5;
+      try {
+        const res = await fetch(`https://api.zippopotam.us/us/${zip5}`);
+        if (res.ok) {
+          const data = await res.json();
+          const place = (data.places || [])[0];
+          if (place) {
+            const cityEl = document.getElementById('studioShipCity');
+            const stateEl = document.getElementById('studioShipState');
+            if (cityEl && !cityEl.value.trim() && place['place name']) cityEl.value = place['place name'];
+            if (stateEl && place['state abbreviation']) stateEl.value = place['state abbreviation'];
+            updateStudioPreview();
+          }
+        }
+      } catch (_) {}
+    }
+  };
 
   window.setInkyWizardStep = function (stepNum) {
     const target = Math.max(1, Math.min(4, Number(stepNum) || 1));
@@ -1234,6 +1292,10 @@
     const phoneEl = document.getElementById('studioCustPhone');
     const prefEl = document.getElementById('studioContactPref');
     const fulfEl = document.getElementById('studioFulfillmentSelect');
+    const shipStreetEl = document.getElementById('studioShipStreet');
+    const shipCityEl = document.getElementById('studioShipCity');
+    const shipStateEl = document.getElementById('studioShipState');
+    const shipZipEl = document.getElementById('studioShipZip');
 
     studioState.scale = sizeEl && sizeEl.value ? sizeEl.value : (studioState.scaleConfirmed ? studioState.scale : '');
     studioState.finish = finishEl ? finishEl.value : 'Live Workshop Filament Selection';
@@ -1243,6 +1305,10 @@
     studioState.custName = nameEl ? nameEl.value.trim() : '';
     studioState.custEmail = emailEl ? emailEl.value.trim() : '';
     studioState.custPhone = phoneEl ? phoneEl.value.trim() : '';
+    studioState.shipStreet = shipStreetEl ? shipStreetEl.value.trim() : '';
+    studioState.shipCity = shipCityEl ? shipCityEl.value.trim() : '';
+    studioState.shipState = shipStateEl ? shipStateEl.value.trim().toUpperCase() : '';
+    studioState.shipZip = shipZipEl ? shipZipEl.value.trim() : '';
     studioState.contactPref = prefEl ? prefEl.value : 'Email or Phone / Text';
     studioState.fulfillment = fulfEl ? fulfEl.value : '🚚 US Shipping';
 
@@ -1308,12 +1374,27 @@
     const shipVal = document.getElementById('estLineShipVal');
     if (shipLbl) {
       shipLbl.textContent = est.isShipping
-        ? `🚚 Est. USPS Ground Shipping (${est.tier.label} Box)`
+        ? `🚚 ${est.shipZoneLabel}`
         : `📍 ${studioState.fulfillment}`;
     }
     if (shipVal) {
       shipVal.textContent = est.isShipping ? `+$${est.shipFee.toFixed(2)}` : 'FREE ($0.00)';
       shipVal.style.color = est.isShipping ? '#00e5ff' : '#34d399';
+    }
+
+    // Show/hide Shipping Address box & display live Zone-adjusted shipping rate
+    const shipWrap = document.getElementById('studioShippingAddressWrap');
+    const shipBadge = document.getElementById('studioShipRateBadge');
+    const shipLiveBox = document.getElementById('studioShipRateLiveBox');
+    if (shipWrap) shipWrap.style.display = est.isShipping ? 'flex' : 'none';
+    if (shipBadge && est.isShipping) {
+      shipBadge.textContent = `+$${est.shipFee.toFixed(2)} ${est.hasZipRate ? 'USPS Zone Rate' : 'Est. USPS'}`;
+    }
+    if (shipLiveBox && est.isShipping) {
+      const destLoc = [studioState.shipCity, studioState.shipState, studioState.shipZip].filter(Boolean).join(', ');
+      shipLiveBox.innerHTML = est.hasZipRate
+        ? `📦 <strong style="color:#39ff14;">Updated Shipping: +$${est.shipFee.toFixed(2)}</strong> (${escapeHtml(est.shipZoneLabel)}${destLoc ? ` → ${escapeHtml(destLoc)}` : ''}) — included in your <strong style="color:#fff;">$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}</strong> estimate!`
+        : `📍 Enter your 5-digit ZIP code above to update exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${escapeHtml(est.tier.label)}).`;
     }
 
     const ctaText = document.getElementById('submitCustomQuoteBtnText');
@@ -1398,6 +1479,27 @@
       return;
     }
 
+    const est = computeCustomPrintEstimate();
+    let shippingFullAddress = '';
+    if (est.isShipping) {
+      if (!studioState.shipStreet) {
+        showToast('📦 Please enter your Street Address for US Shipping!');
+        document.getElementById('studioShipStreet')?.focus();
+        return;
+      }
+      const zip5 = String(studioState.shipZip || '').replace(/\D/g, '').slice(0, 5);
+      if (zip5.length < 5) {
+        showToast('📍 Please enter your 5-digit ZIP Code so we can lock your exact USPS shipping rate!');
+        document.getElementById('studioShipZip')?.focus();
+        return;
+      }
+      shippingFullAddress = [
+        studioState.shipStreet,
+        studioState.shipCity,
+        [studioState.shipState, zip5].filter(Boolean).join(' ')
+      ].filter(Boolean).join(', ');
+    }
+
     const btn = document.getElementById('submitCustomQuoteBtn');
     if (btn) {
       btn.disabled = true;
@@ -1405,7 +1507,6 @@
     }
 
     const quoteId = `QUOTE-${Date.now().toString().slice(-6)}`;
-    const est = computeCustomPrintEstimate();
     const chosenFilaments = studioState.selectedSlots
       .map((f, idx) => (f ? { slot: idx + 1, name: f.name, brand: f.brand, type: f.type, extrusion: f.extrusion, image: f.image || '', swatchBg: f.swatchBg || '' } : null))
       .filter(Boolean);
@@ -1420,16 +1521,17 @@
 
     const rangeLabel = `$${est.grandLow.toFixed(0)} – $${est.grandHigh.toFixed(0)}`;
     const baseRange = `$${est.baseLow} – $${est.baseHigh}`;
-    const shipLabel = est.isShipping ? `+$${est.shipFee.toFixed(2)} Est. USPS Shipping` : 'FREE ($0.00) SWFL Market Pickup';
+    const shipLabel = est.isShipping ? `+$${est.shipFee.toFixed(2)} ${est.shipZoneLabel}` : 'FREE ($0.00) SWFL Market Pickup';
     const estSummary = `${rangeLabel} (40% Margin Base ${baseRange}` +
       (est.specialtyFee ? ` + $${est.specialtyFee} Specialty` : '') +
-      (est.isShipping ? ` + $${est.shipFee.toFixed(2)} USPS Shipping)` : ' + FREE Market Pickup)');
+      (est.isShipping ? ` + $${est.shipFee.toFixed(2)} ${est.shipZoneLabel})` : ' + FREE Market Pickup)');
 
     const specParts = [
       `Est. Total: ${rangeLabel} ($0.00 Due Today)`,
       `Size: ${studioState.scale}`,
       `Colors: ${colorSummary}`
     ];
+    if (est.isShipping && shippingFullAddress) specParts.push(`Ship To: ${shippingFullAddress}`);
     if (studioState.engrave) specParts.push(`Size/Text Notes: ${studioState.engrave}`);
     if (studioState.note) specParts.push(`Idea: ${studioState.note}`);
 
@@ -1446,7 +1548,9 @@
       name: studioState.custName,
       email: studioState.custEmail,
       phone: studioState.custPhone || 'Not provided',
-      address: `Reply Pref: ${studioState.contactPref} | Fulfillment: ${studioState.fulfillment} | Est: ${estSummary} | Filaments: ${colorSummary} | Idea: ${studioState.note || 'See attached photo'}`
+      address: est.isShipping
+        ? shippingFullAddress
+        : `Reply Pref: ${studioState.contactPref} | Fulfillment: ${studioState.fulfillment} | Est: ${estSummary}`
     };
 
     const customQuoteEstimate = {
@@ -1457,6 +1561,8 @@
       specialtyFee: est.specialtyFee,
       shipFee: est.shipFee,
       shipLabel,
+      shipZoneLabel: est.shipZoneLabel,
+      shippingFullAddress,
       isShipping: est.isShipping,
       colorCount: est.colorCount,
       scale: studioState.scale,
@@ -1544,11 +1650,15 @@
     studioState.custName = '';
     studioState.custEmail = '';
     studioState.custPhone = '';
+    studioState.shipStreet = '';
+    studioState.shipCity = '';
+    studioState.shipState = '';
+    studioState.shipZip = '';
     studioState.selectedSlots = [null, null, null, null];
     studioState.activeSlotIdx = 0;
     studioState.currentStep = 1;
 
-    ['studioNotesInput', 'studioCustomColorsInput', 'studioEngraveInput', 'studioCustName', 'studioCustEmail', 'studioCustPhone', 'studioSizeSelect'].forEach((id) => {
+    ['studioNotesInput', 'studioCustomColorsInput', 'studioEngraveInput', 'studioCustName', 'studioCustEmail', 'studioCustPhone', 'studioShipStreet', 'studioShipCity', 'studioShipState', 'studioShipZip', 'studioSizeSelect'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
@@ -3450,12 +3560,17 @@
       `
       : `
         <div style="${tileStyle}">
-          <span style="${tagStyle}">${isQuote ? '🚚 Fulfillment & Print Specs' : '🚚 USPS Shipping Destination'}</span>
+          <span style="${tagStyle}">${isQuote ? '🚚 USPS Shipping Destination &amp; Specs' : '🚚 USPS Shipping Destination'}</span>
           <div style="font-size:19px;font-weight:900;color:#ffffff;margin-bottom:12px;">USPS Tracked Package (North Port Workshop)</div>
           <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">${isQuote ? 'Fulfillment Method' : 'Shipping Address'}</div>
-            <div style="font-size:14px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(isQuote ? `${fulfillment}${qEst?.shipLabel ? ` (${qEst.shipLabel})` : ''}` : (shippingAddress || 'Address on file'))}</div>
+            <div style="${lblStyle}">Ship To Address</div>
+            <div style="font-size:14px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(qEst?.shippingFullAddress || shippingAddress || fulfillment || 'Address on file')}</div>
           </div>
+          ${isQuote && qEst?.shipLabel ? `
+          <div style="${infoBoxStyle}">
+            <div style="${lblStyle}">Updated USPS Shipping Rate</div>
+            <div style="font-size:13.5px;font-weight:800;color:#34d399;">${escapeHtml(qEst.shipLabel)}</div>
+          </div>` : ''}
           ${isQuote && qEst?.scale ? `
           <div style="${infoBoxStyle}">
             <div style="${lblStyle}">Selected Size &amp; Scale</div>

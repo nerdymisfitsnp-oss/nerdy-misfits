@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@600;700;800&family=Metal+Mania&family=Outfit:wght@600;700;800;900&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Righteous&family=Rubik+Glitch&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261205b" />
 </head>
 <body>
 
@@ -1212,12 +1212,29 @@
 
                   <div>
                     <label style="font-size:0.74rem;font-weight:700;color:#6ee7b7;display:block;margin-bottom:4px;">
-                      Pickup Location (Free $0) or US Shipping (Updates Estimate!):
+                      Pickup Location (Free $0) or US Shipping (Updates Estimate Live!):
                     </label>
                     <select id="studioFulfillmentSelect" class="duo-input" onchange="updateStudioPreview()" style="border-color:rgba(52,211,153,0.65);color:#6ee7b7;font-weight:800;">
                       <option value="🚚 US Shipping" style="color:#fff;background:#0c101c;">🚚 US Shipping (USPS from North Port Workshop)</option>
                       <option value="📍 Free Pickup: SWFL Market Booth" style="color:#fff;background:#0c101c;">📍 Free SWFL Market Booth Pickup ($0.00)</option>
                     </select>
+                  </div>
+
+                  <!-- US SHIPPING ADDRESS & LIVE USPS ZONE PRICING BOX (Auto-shows when US Shipping is selected!) -->
+                  <div id="studioShippingAddressWrap" style="background:rgba(0,229,255,0.08);border:1.5px solid rgba(0,229,255,0.42);border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <span style="font-size:0.73rem;font-weight:900;color:#00e5ff;letter-spacing:0.04em;">📦 SHIPPING ADDRESS (FOR USPS QUOTE &amp; DELIVERY)</span>
+                      <span id="studioShipRateBadge" style="font-family:var(--font-mono);font-size:0.7rem;font-weight:900;color:#39ff14;background:rgba(57,255,20,0.14);border:1px solid rgba(57,255,20,0.5);padding:2px 8px;border-radius:999px;">+$7.99 Est. USPS</span>
+                    </div>
+                    <input type="text" id="studioShipStreet" class="duo-input" placeholder="🏠 Street Address (e.g. 123 Main St, Apt 4) *" oninput="updateStudioPreview()" style="font-size:0.82rem;padding:8px 11px;" />
+                    <div style="display:grid;grid-template-columns:1.3fr 0.65fr 0.9fr;gap:6px;">
+                      <input type="text" id="studioShipCity" class="duo-input" placeholder="City *" oninput="updateStudioPreview()" style="font-size:0.8rem;padding:8px 9px;" />
+                      <input type="text" id="studioShipState" class="duo-input" placeholder="FL *" maxlength="2" oninput="updateStudioPreview()" style="font-size:0.8rem;padding:8px 8px;text-transform:uppercase;" />
+                      <input type="text" id="studioShipZip" class="duo-input" placeholder="ZIP *" maxlength="10" oninput="onStudioZipInput(this.value)" style="font-size:0.8rem;padding:8px 9px;" />
+                    </div>
+                    <div id="studioShipRateLiveBox" style="font-size:0.73rem;color:#cbd5e1;line-height:1.35;">
+                      📍 Enter your 5-digit ZIP code above to update exact USPS Ground Advantage shipping from North Port, FL (34286)!
+                    </div>
                   </div>
 
                   <div>
@@ -1978,9 +1995,9 @@
        ==================================================================== -->
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
-  <script src="catalog-data.js"></script>
-  <script src="filament-inventory-data.js"></script>
-  <script src="app.js"></script>
+  <script src="catalog-data.js?v=20261205b"></script>
+  <script src="filament-inventory-data.js?v=20261205b"></script>
+  <script src="app.js?v=20261205b"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>

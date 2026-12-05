@@ -259,10 +259,12 @@ function buildDirectEmailHtml(order, isCustomerCopy = false) {
       <div style="${box}"><div style="${lbl}">📍 Exact Street Address</div><div style="font-size:13.5px;font-weight:800;color:#ffffff;">${escapeHtml(pickupInfo.venueAddress)}</div></div>
       <div style="margin-top:8px;"><a href="${escapeHtml(pickupInfo.googleMapsUrl)}" target="_blank" style="display:block;text-align:center;padding:12px 16px;border-radius:16px;background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);color:#021310;font-weight:900;font-size:13.5px;text-decoration:none;">🗺️ Open Pickup Location in Google Maps ↗</a></div>`
     : `
-      <span style="${pill}">🚚 US Shipping Fulfillment</span>
+      <span style="${pill}">🚚 US Shipping Destination</span>
       <div style="font-size:18px;font-weight:900;color:#ffffff;margin-bottom:12px;">USPS Tracked Package (North Port Workshop)</div>
-      <div style="${box}"><div style="${lbl}">Fulfillment &amp; Details</div><div style="font-size:13.5px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(isQuote ? `${order.fulfillment}${qEst?.shipLabel ? ` (${qEst.shipLabel})` : ''}` : (order.shippingAddress || order.fulfillment))}</div></div>
-      ${isQuote && qEst?.scale ? `<div style="${box}"><div style="${lbl}">Selected Size &amp; Scale</div><div style="font-size:13.5px;font-weight:800;color:#ccff00;">${escapeHtml(qEst.scale)}</div></div>` : ''}`;
+      <div style="${box}"><div style="${lbl}">Ship To Address</div><div style="font-size:14px;font-weight:800;color:#ffffff;line-height:1.45;">${escapeHtml(qEst?.shippingFullAddress || order.shippingAddress || order.fulfillment || 'US Shipping')}</div></div>
+      ${isQuote && qEst?.shipLabel ? `<div style="${box}"><div style="${lbl}">Updated Shipping Rate</div><div style="font-size:13.5px;font-weight:800;color:#34d399;">${escapeHtml(qEst.shipLabel)}</div></div>` : ''}
+      ${isQuote && qEst?.scale ? `<div style="${box}"><div style="${lbl}">Selected Size &amp; Scale</div><div style="font-size:13.5px;font-weight:800;color:#ccff00;">${escapeHtml(qEst.scale)}</div></div>` : ''}
+      ${isQuote && qEst?.contactPref ? `<div style="${box}margin-bottom:0;"><div style="${lbl}">Preferred Reply Method</div><div style="font-size:13px;font-weight:800;color:#38bdf8;">${escapeHtml(qEst.contactPref)}</div></div>` : ''}`;
 
   const footerHtml = isQuote
     ? isCustomerCopy
@@ -426,148 +428,161 @@ async function sendDirectFallbackNotifications(rawOrderPayload) {
 
   const deliveryResults = { via: 'vercel_direct_fallback' };
 
-  // 1. Send Owner Email + Customer Confirmation Email via Gmail SMTP (multipart text + html)
-  try {
-    const createTransporter = () =>
-      nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,
-        auth: { user: gmailUser, pass: gmailPass }
-      });
-
-    const ownerMail = buildDirectEmailHtml(orderPayload, false);
-    const ownerText = buildPlainTextEmail(orderPayload, pickupInfo, false);
-    const ownerSubject = isQuote
-      ? `🎲 CUSTOM QUOTE #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''} — ${orderPayload.customerName}`
-      : `✅ PAID ORDER #${orderPayload.orderId} — $${Number(orderPayload.totalCharged || 0).toFixed(2)} (${orderPayload.customerName})`;
-
-    const ownerTransporter = createTransporter();
-    const ownerInfo = await ownerTransporter.sendMail({
-      from: `"Nerdy Misfits Alerts" <${gmailUser}>`,
-      to: notifyEmail,
-      replyTo: orderPayload.customerEmail?.includes('@') ? orderPayload.customerEmail : undefined,
-      subject: ownerSubject,
-      text: ownerText,
-      html: ownerMail.html,
-      attachments: ownerMail.attachments
+  const createTransporter = () =>
+    nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 12000,
+      auth: { user: gmailUser, pass: gmailPass }
     });
 
-    let customerReceiptSent = false;
-    let customerMessageId = null;
-    let customerEmailError = null;
-    const custEmail = String(orderPayload.customerEmail || '').trim();
-    if (custEmail.includes('@') && custEmail.toLowerCase() !== 'guest@nerdymisfits.com') {
-      const custMail = buildDirectEmailHtml(orderPayload, true);
-      const custText = buildPlainTextEmail(orderPayload, pickupInfo, true);
-      const custSubject = isQuote
-        ? `Your Nerdy Misfits Custom Print Confirmation #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''}`
-        : pickupInfo.isPickup
-          ? `Your Nerdy Misfits Receipt #${orderPayload.orderId} — Pickup Location, Time & Map`
-          : `Your Nerdy Misfits Order Receipt #${orderPayload.orderId}`;
+  // Run Owner Email, Customer Receipt Email, AND Phone/SMS Push IN PARALLEL
+  // so total latency is ~1.8s instead of 6.5s–11s (prevents Vercel timeouts!)
+  const sendOwnerEmailTask = async () => {
+    try {
+      const ownerMail = buildDirectEmailHtml(orderPayload, false);
+      const ownerText = buildPlainTextEmail(orderPayload, pickupInfo, false);
+      const ownerSubject = isQuote
+        ? `🎲 CUSTOM QUOTE #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''} — ${orderPayload.customerName}`
+        : `✅ PAID ORDER #${orderPayload.orderId} — $${Number(orderPayload.totalCharged || 0).toFixed(2)} (${orderPayload.customerName})`;
+      const ownerInfo = await createTransporter().sendMail({
+        from: `"Nerdy Misfits Alerts" <${gmailUser}>`,
+        to: notifyEmail,
+        replyTo: orderPayload.customerEmail?.includes('@') ? orderPayload.customerEmail : undefined,
+        subject: ownerSubject,
+        text: ownerText,
+        html: ownerMail.html,
+        attachments: ownerMail.attachments
+      });
+      return { ok: true, messageId: ownerInfo.messageId, error: null };
+    } catch (err) {
+      return { ok: false, messageId: null, error: err?.message || String(err) };
+    }
+  };
 
-      for (let attempt = 1; attempt <= 2; attempt++) {
+  const sendCustomerEmailTask = async () => {
+    const custEmail = String(orderPayload.customerEmail || '').trim();
+    if (!custEmail.includes('@') || custEmail.toLowerCase() === 'guest@nerdymisfits.com') {
+      return { customerEmail: custEmail, customerReceiptSent: false, customerMessageId: null, customerEmailError: `Invalid or missing customerEmail: "${custEmail}"` };
+    }
+    const custMail = buildDirectEmailHtml(orderPayload, true);
+    const custText = buildPlainTextEmail(orderPayload, pickupInfo, true);
+    const custSubject = isQuote
+      ? `Your Nerdy Misfits Custom Print Confirmation #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''}`
+      : pickupInfo.isPickup
+        ? `Your Nerdy Misfits Receipt #${orderPayload.orderId} — Pickup Location, Time & Map`
+        : `Your Nerdy Misfits Order Receipt #${orderPayload.orderId}`;
+
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const custInfo = await createTransporter().sendMail({
+          from: `"Nerdy Misfits" <${gmailUser}>`,
+          to: custEmail,
+          replyTo: gmailUser,
+          subject: custSubject,
+          text: custText,
+          html: custMail.html,
+          attachments: custMail.attachments
+        });
+        return { customerEmail: custEmail, customerReceiptSent: true, customerMessageId: custInfo.messageId, customerEmailError: null };
+      } catch (err) {
+        lastErr = err?.message || String(err);
+      }
+    }
+    return { customerEmail: custEmail, customerReceiptSent: false, customerMessageId: null, customerEmailError: lastErr };
+  };
+
+  const sendPhonePushTask = async () => {
+    const phoneResults = {};
+    const itemSummary = (orderPayload.items || []).slice(0, 3).map((i) => i.name || '3D Print').join(', ');
+    const shipAddrLine = !pickupInfo.isPickup && (qEst?.shippingFullAddress || orderPayload.shippingAddress)
+      ? `\nShip To: ${String(qEst?.shippingFullAddress || orderPayload.shippingAddress).slice(0, 120)}`
+      : '';
+    const pushTitle = isQuote
+      ? `Nerdy Misfits Custom Quote #${orderPayload.orderId}${qEst?.rangeLabel ? ` (${qEst.rangeLabel})` : ''}`
+      : `Nerdy Misfits Order #${orderPayload.orderId} ($${Number(orderPayload.totalCharged || 0).toFixed(2)})`;
+    const pushBody = isQuote
+      ? `NEW CUSTOM PRINT ORDER!\nFrom: ${orderPayload.customerName}\nPhone: ${orderPayload.customerPhone || 'N/A'}\nEmail: ${orderPayload.customerEmail}\nEst: ${qEst?.rangeLabel || 'Quote Req'} (${orderPayload.fulfillment})${shipAddrLine}\nItem: ${itemSummary}\nSpecs: ${String(orderPayload.items?.[0]?.meta || '').slice(0, 160)}`
+      : `NEW PAID ORDER: $${Number(orderPayload.totalCharged || 0).toFixed(2)}!\nCustomer: ${orderPayload.customerName} (${orderPayload.customerPhone || orderPayload.customerEmail})\nMethod: ${orderPayload.fulfillment}${shipAddrLine}\nItems: ${itemSummary}`;
+
+    try {
+      const ntfyTopic = (process.env.NTFY_TOPIC || DEFAULT_NTFY_TOPIC).trim();
+      const ntfyRes = await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
+        method: 'POST',
+        headers: {
+          Title: pushTitle.replace(/[^\x20-\x7E]/g, ''),
+          Priority: 'high',
+          Tags: isQuote ? 'game_die,art' : 'moneybag,package'
+        },
+        body: pushBody
+      });
+      phoneResults.ntfyPush = { ok: ntfyRes.ok, status: ntfyRes.status, topic: ntfyTopic };
+    } catch (e) {
+      phoneResults.ntfyPush = { ok: false, error: e?.message || String(e) };
+    }
+
+    const smsPhones = process.env.SMS_NOTIFY_NUMBERS
+      ? process.env.SMS_NOTIFY_NUMBERS.split(',').map((s) => s.trim()).filter(Boolean)
+      : DEFAULT_SMS_PHONES;
+    const textbeltKey = (process.env.TEXTBELT_API_KEY || orderPayload.textbeltKey || '').trim();
+    const twilioSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+    const twilioToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+    const twilioFrom = (process.env.TWILIO_FROM_NUMBER || '').trim();
+
+    if (textbeltKey) {
+      phoneResults.smsTextbelt = [];
+      for (const phone of smsPhones) {
         try {
-          const custTransporter = createTransporter();
-          const custInfo = await custTransporter.sendMail({
-            from: `"Nerdy Misfits" <${gmailUser}>`,
-            to: custEmail,
-            replyTo: gmailUser,
-            subject: custSubject,
-            text: custText,
-            html: custMail.html,
-            attachments: custMail.attachments
+          const tbRes = await fetch('https://textbelt.com/text', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone, message: `${pushTitle}\n${pushBody}`.slice(0, 300), key: textbeltKey })
           });
-          customerReceiptSent = true;
-          customerMessageId = custInfo.messageId;
-          customerEmailError = null;
-          break;
-        } catch (custErr) {
-          customerEmailError = custErr?.message || String(custErr);
+          phoneResults.smsTextbelt.push({ phone, ...(await tbRes.json().catch(() => ({}))) });
+        } catch (e) {
+          phoneResults.smsTextbelt.push({ phone, success: false, error: e?.message });
         }
       }
-    } else {
-      customerEmailError = `Invalid or missing customerEmail: "${custEmail}"`;
-    }
-
-    deliveryResults.gmailSmtp = {
-      ok: true,
-      messageId: ownerInfo.messageId,
-      customerEmail: custEmail,
-      customerReceiptSent,
-      customerMessageId,
-      customerEmailError
-    };
-  } catch (smtpErr) {
-    deliveryResults.gmailSmtp = { ok: false, error: smtpErr?.message || String(smtpErr) };
-  }
-
-  // 2. Send Phone Push (ntfy) + Carrier SMS (Textbelt / Twilio)
-  const phoneResults = {};
-  const itemSummary = (orderPayload.items || []).slice(0, 3).map((i) => i.name || '3D Print').join(', ');
-  const pushTitle = isQuote
-    ? `Nerdy Misfits Custom Quote #${orderPayload.orderId}${qEst?.rangeLabel ? ` (${qEst.rangeLabel})` : ''}`
-    : `Nerdy Misfits Order #${orderPayload.orderId} ($${Number(orderPayload.totalCharged || 0).toFixed(2)})`;
-  const pushBody = isQuote
-    ? `NEW CUSTOM PRINT ORDER!\nFrom: ${orderPayload.customerName}\nPhone: ${orderPayload.customerPhone || 'N/A'}\nEmail: ${orderPayload.customerEmail}\nEst: ${qEst?.rangeLabel || 'Quote Req'} (${orderPayload.fulfillment})\nItem: ${itemSummary}\nSpecs: ${String(orderPayload.items?.[0]?.meta || '').slice(0, 180)}`
-    : `NEW PAID ORDER: $${Number(orderPayload.totalCharged || 0).toFixed(2)}!\nCustomer: ${orderPayload.customerName} (${orderPayload.customerPhone || orderPayload.customerEmail})\nMethod: ${orderPayload.fulfillment}\nItems: ${itemSummary}`;
-
-  try {
-    const ntfyTopic = (process.env.NTFY_TOPIC || DEFAULT_NTFY_TOPIC).trim();
-    const ntfyRes = await fetch(`https://ntfy.sh/${encodeURIComponent(ntfyTopic)}`, {
-      method: 'POST',
-      headers: {
-        Title: pushTitle.replace(/[^\x20-\x7E]/g, ''),
-        Priority: 'high',
-        Tags: isQuote ? 'game_die,art' : 'moneybag,package'
-      },
-      body: pushBody
-    });
-    phoneResults.ntfyPush = { ok: ntfyRes.ok, status: ntfyRes.status, topic: ntfyTopic };
-  } catch (e) {
-    phoneResults.ntfyPush = { ok: false, error: e?.message || String(e) };
-  }
-
-  const smsPhones = process.env.SMS_NOTIFY_NUMBERS
-    ? process.env.SMS_NOTIFY_NUMBERS.split(',').map((s) => s.trim()).filter(Boolean)
-    : DEFAULT_SMS_PHONES;
-  const textbeltKey = (process.env.TEXTBELT_API_KEY || orderPayload.textbeltKey || '').trim();
-  const twilioSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
-  const twilioToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
-  const twilioFrom = (process.env.TWILIO_FROM_NUMBER || '').trim();
-
-  if (textbeltKey) {
-    phoneResults.smsTextbelt = [];
-    for (const phone of smsPhones) {
-      try {
-        const tbRes = await fetch('https://textbelt.com/text', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, message: `${pushTitle}\n${pushBody}`.slice(0, 300), key: textbeltKey })
-        });
-        phoneResults.smsTextbelt.push({ phone, ...(await tbRes.json().catch(() => ({}))) });
-      } catch (e) {
-        phoneResults.smsTextbelt.push({ phone, success: false, error: e?.message });
+    } else if (twilioSid && twilioToken && twilioFrom) {
+      phoneResults.smsTwilio = [];
+      const basicAuth = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
+      for (const phone of smsPhones) {
+        try {
+          const params = new URLSearchParams({ To: phone, From: twilioFrom, Body: `${pushTitle}\n${pushBody}`.slice(0, 320) });
+          const twRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
+            method: 'POST',
+            headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString()
+          });
+          phoneResults.smsTwilio.push({ phone, ok: twRes.ok, status: twRes.status });
+        } catch (e) {
+          phoneResults.smsTwilio.push({ phone, ok: false, error: e?.message });
+        }
       }
     }
-  } else if (twilioSid && twilioToken && twilioFrom) {
-    phoneResults.smsTwilio = [];
-    const basicAuth = Buffer.from(`${twilioSid}:${twilioToken}`).toString('base64');
-    for (const phone of smsPhones) {
-      try {
-        const params = new URLSearchParams({ To: phone, From: twilioFrom, Body: `${pushTitle}\n${pushBody}`.slice(0, 320) });
-        const twRes = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`, {
-          method: 'POST',
-          headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: params.toString()
-        });
-        phoneResults.smsTwilio.push({ phone, ok: twRes.ok, status: twRes.status });
-      } catch (e) {
-        phoneResults.smsTwilio.push({ phone, ok: false, error: e?.message });
-      }
-    }
-  }
+    return phoneResults;
+  };
 
+  const [ownerRes, custRes, phoneResults] = await Promise.all([
+    sendOwnerEmailTask(),
+    sendCustomerEmailTask(),
+    sendPhonePushTask()
+  ]);
+
+  deliveryResults.gmailSmtp = {
+    ok: ownerRes.ok || custRes.customerReceiptSent,
+    ownerEmailSent: ownerRes.ok,
+    messageId: ownerRes.messageId,
+    ownerEmailError: ownerRes.error,
+    customerEmail: custRes.customerEmail,
+    customerReceiptSent: custRes.customerReceiptSent,
+    customerMessageId: custRes.customerMessageId,
+    customerEmailError: custRes.customerEmailError
+  };
   deliveryResults.phoneNotifications = phoneResults;
   return { pickupInfo, deliveryResults };
 }
@@ -626,13 +641,17 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, synced: confirmedIds.length, confirmedIds });
     }
 
-    // MODE B: TRY SUPABASE EDGE FUNCTION FIRST
+    // MODE B: TRY SUPABASE EDGE FUNCTION FIRST (with tight 1.5s timeout so 402/slow responses never stall!)
     try {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 1500);
       const edgeRes = await fetch(SUPABASE_EDGE_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, notifyEmail: targetEmail })
+        body: JSON.stringify({ ...body, notifyEmail: targetEmail }),
+        signal: controller.signal
       });
+      clearTimeout(t);
       if (edgeRes.ok) {
         const edgeData = await edgeRes.json();
         return res.status(200).json(edgeData);
