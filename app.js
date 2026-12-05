@@ -3494,239 +3494,173 @@
     const pickupAddr = pInfo?.venueAddress || pInfo?.pickupAddress || shippingAddress;
     const pickupMapUrl = pInfo?.googleMapsUrl || pInfo?.pickupMapUrl || `https://maps.google.com/?q=${encodeURIComponent(pickupAddr)}`;
 
-    const tileStyle =
-      'background:linear-gradient(145deg,rgba(255,255,255,0.11) 0%,rgba(255,255,255,0.03) 50%,rgba(6,24,22,0.74) 100%);backdrop-filter:blur(36px) saturate(190%);-webkit-backdrop-filter:blur(36px) saturate(190%);border-radius:26px;border:1.5px solid rgba(110,231,183,0.38);box-shadow:0 20px 45px rgba(0,0,0,0.65),inset 0 2px 3px rgba(255,255,255,0.45),inset 0 -1px 4px rgba(16,185,129,0.22);padding:20px 22px;';
-    const tagStyle =
-      'display:inline-block;font-size:10.5px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:#34d399;background:rgba(16,185,129,0.16);border:1px solid rgba(110,231,183,0.42);padding:4px 11px;border-radius:999px;margin-bottom:12px;';
-    const infoBoxStyle =
-      'background:rgba(4,13,12,0.58);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:10px 14px;margin-bottom:10px;';
-    const lblStyle =
-      'font-size:10.5px;color:#94a3b8;text-transform:uppercase;font-weight:800;letter-spacing:0.8px;margin-bottom:3px;';
-
-    const filamentsStripHtml = isQuote && Array.isArray(qEst?.selectedFilaments) && qEst.selectedFilaments.length
+    // =========================================================================
+    // CONCEPT 1: FROSTED CRYSTAL BOARDING PASS RECEIPT MODAL (Matches Email 1:1)
+    // =========================================================================
+    const slotCols = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
+    const selectedFilaments = Array.isArray(qEst?.selectedFilaments) ? qEst.selectedFilaments : [];
+    const filamentsStripHtml = isQuote && selectedFilaments.length
       ? `
-        <div style="margin-top:12px;">
-          <div style="${lblStyle}">🎨 Selected Live Workshop Filaments (${qEst.selectedFilaments.length} of 4 — No Per-Color Fee)</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px;">
-            ${qEst.selectedFilaments
-              .map((f) => {
-                const thumb = f.image
-                  ? `<img src="${escapeHtml(f.image)}" alt="${escapeHtml(f.name)}" style="width:42px;height:42px;border-radius:10px;object-fit:cover;border:1.5px solid rgba(110,231,183,0.6);flex-shrink:0;" />`
-                  : `<div style="width:42px;height:42px;border-radius:50%;background:${f.swatchBg || '#34d399'};border:1.5px solid rgba(255,255,255,0.45);flex-shrink:0;"></div>`;
-                return `
-                  <div style="display:flex;align-items:center;gap:8px;background:rgba(4,13,12,0.62);border:1px solid rgba(110,231,183,0.35);border-radius:12px;padding:7px 9px;">
-                    ${thumb}
-                    <div style="min-width:0;">
-                      <div style="font-size:10px;font-weight:900;color:#34d399;">COLOR ${f.slot}</div>
-                      <div style="font-size:12px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</div>
-                      <div style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.type || '')}</div>
-                    </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:10px;">
+          ${selectedFilaments
+            .map((f) => {
+              const bCol = slotCols[(Number(f.slot || 1) - 1) % 4] || '#34d399';
+              const thumb = f.image
+                ? `<img src="${escapeHtml(f.image)}" alt="${escapeHtml(f.name)}" style="width:32px;height:32px;border-radius:7px;object-fit:cover;border:1px solid ${bCol};flex-shrink:0;" />`
+                : `<div style="width:32px;height:32px;border-radius:50%;background:${f.swatchBg || bCol};border:1px solid #fff;flex-shrink:0;"></div>`;
+              return `
+                <div style="display:flex;align-items:center;gap:7px;background:rgba(255,255,255,0.06);border:1px solid ${bCol};border-radius:10px;padding:6px 8px;">
+                  ${thumb}
+                  <div style="min-width:0;">
+                    <div style="font-size:9.5px;font-weight:900;color:${bCol};">C${f.slot}</div>
+                    <div style="font-size:11.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</div>
                   </div>
-                `;
+                </div>`;
+            })
+            .join('')}
+        </div>`
+      : '';
+
+    const buildSectionHtml = isQuote
+      ? `
+        <div style="background:rgba(4,13,12,0.72);border:1px solid rgba(110,231,183,0.34);border-radius:16px;padding:14px;margin-bottom:12px;">
+          <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">🐉 YOUR CUSTOM 3D PRINT BUILD</div>
+          <div style="display:flex;gap:12px;align-items:center;">
+            ${items[0]?.image ? `<img src="${escapeHtml(items[0].image)}" alt="Custom Print" style="width:56px;height:56px;border-radius:11px;object-fit:cover;border:1.5px solid #34d399;flex-shrink:0;background:#040d0c;" />` : ''}
+            <div style="min-width:0;">
+              <div style="font-size:16px;font-weight:900;color:#ffffff;line-height:1.25;">${escapeHtml(qEst?.projectTitle || items[0]?.name || 'Custom 3D Print')}</div>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:2px;">${escapeHtml(qEst?.scale || 'Custom Scale')} • ${selectedFilaments.length || 1} Live Workshop Color${(selectedFilaments.length || 1) === 1 ? '' : 's'}</div>
+            </div>
+          </div>
+          ${qEst?.ideaNote ? `<div style="margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;color:#e2e8f0;line-height:1.4;"><strong style="color:#a7f3d0;">Idea:</strong> ${escapeHtml(qEst.ideaNote)}</div>` : ''}
+          ${qEst?.engraveNote ? `<div style="margin-top:4px;font-size:11.5px;color:#cbd5e1;"><strong style="color:#a7f3d0;">Dimensions / Text:</strong> ${escapeHtml(qEst.engraveNote)}</div>` : ''}
+          ${filamentsStripHtml}
+        </div>`
+      : `
+        <div style="background:rgba(4,13,12,0.72);border:1px solid rgba(110,231,183,0.34);border-radius:16px;padding:14px;margin-bottom:12px;">
+          <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:8px;">🎒 ORDERED 3D PRINTED LOOT (${items.length} ${items.length === 1 ? 'ITEM' : 'ITEMS'})</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${items
+              .map((it) => {
+                const qty = Number(it.qty || 1);
+                const price = Number(it.price || 0);
+                return `
+                  <div style="display:flex;gap:10px;align-items:center;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:12px;padding:9px;">
+                    <img src="${escapeHtml(it.image || 'assets/circle_logo.png')}" alt="${escapeHtml(it.name || 'Item')}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1.5px solid #34d399;flex-shrink:0;" />
+                    <div style="min-width:0;">
+                      <div style="font-size:13.5px;font-weight:800;color:#fff;">${escapeHtml(it.name || '3D Print Item')}</div>
+                      <div style="font-size:11px;color:#94a3b8;">${escapeHtml(it.meta || 'Standard Finish')}</div>
+                      <div style="font-size:13.5px;font-weight:900;color:#39ff14;">Qty ×${qty} • $${(qty * price).toFixed(2)}</div>
+                    </div>
+                  </div>`;
               })
               .join('')}
           </div>
-        </div>
-      `
-      : '';
+        </div>`;
 
-    const itemsCardsHtml = items
-      .map((it) => {
-        const qty = Number(it.qty || 1);
-        const price = Number(it.price || 0);
-        const lineTotal = (qty * price).toFixed(2);
-        const priceDisplay = isQuote
-          ? qEst?.rangeLabel
-            ? `Est. ${escapeHtml(qEst.rangeLabel)} • $0.00 Due Today`
-            : 'Custom Print Quote • $0.00 Due Today'
-          : `Qty ×${qty} • $${lineTotal}`;
-        return `
-          <div style="display:flex;gap:14px;align-items:center;background:rgba(4,13,12,0.54);border:1px solid rgba(255,255,255,0.18);box-shadow:inset 0 1px 1px rgba(255,255,255,0.25);border-radius:18px;padding:13px;">
-            <img src="${escapeHtml(it.image || 'assets/circle_logo.png')}" alt="${escapeHtml(it.name || 'Item')}" style="width:72px;height:72px;border-radius:14px;object-fit:cover;border:1.5px solid rgba(110,231,183,0.58);background:#040d0c;flex-shrink:0;" />
-            <div style="min-width:0;">
-              <div style="font-size:15px;font-weight:800;color:#ffffff;margin-bottom:4px;line-height:1.25;">${escapeHtml(it.name || '3D Print Item')}</div>
-              <div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;line-height:1.4;">${escapeHtml(it.meta || 'Standard Finish')}</div>
-              <div style="font-size:15px;font-weight:900;color:#34d399;">${priceDisplay}</div>
-            </div>
-          </div>
-        `;
-      })
-      .join('');
-
-    const leftBentoTileHtml = isPickup
+    const ledgerHtml = isQuote
       ? `
-        <div style="${tileStyle}">
-          <span style="${tagStyle}">📍 SWFL Booth Pickup Location &amp; Time</span>
-          <div style="font-size:20px;font-weight:900;color:#ffffff;margin-bottom:12px;line-height:1.25;">
-            🎪 ${escapeHtml(marketTitle)}
-          </div>
-          <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">🕒 Pickup Date &amp; Hours</div>
-            <div style="font-size:15px;font-weight:800;color:#34d399;">${escapeHtml(pickupDate ? `${pickupDate} • ${pickupTime}` : pickupTime)}</div>
-          </div>
-          <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">📍 Exact Street Address</div>
-            <div style="font-size:13.5px;font-weight:800;color:#ffffff;">${escapeHtml(pickupAddr)}</div>
-          </div>
-          <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">🗺️ Google Maps Link</div>
-            <a href="${escapeHtml(pickupMapUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;color:#38bdf8;text-decoration:underline;word-break:break-all;font-weight:700;">${escapeHtml(pickupMapUrl)}</a>
-          </div>
-          <a href="${escapeHtml(pickupMapUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;width:100%;padding:12px 18px;margin-top:4px;border-radius:16px;background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);color:#021310;font-weight:900;font-size:13.5px;text-decoration:none;border:1px solid rgba(255,255,255,0.75);box-shadow:0 10px 24px rgba(16,185,129,0.35),inset 0 1px 2px rgba(255,255,255,0.8);">
-            🗺️ Open Pickup Location in Google Maps ↗
-          </a>
-        </div>
-      `
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span style="color:#94a3b8;">Base Print (${escapeHtml(qEst?.scale ? qEst.scale.split('(')[1]?.replace(')', '') || 'Custom' : 'Custom')})</span><strong style="color:#fff;">${escapeHtml(qEst?.baseRange || '$16 – $24')}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span style="color:#94a3b8;">${qEst?.colorCount || 1} Live Color${(qEst?.colorCount || 1) === 1 ? '' : 's'}</span><strong style="color:#34d399;">Included ($0.00)</strong></div>
+        ${qEst?.specialtyFee ? `<div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span style="color:#94a3b8;">Specialty Silk / Glow / Wood / TPU</span><strong style="color:#c084fc;">+$${Number(qEst.specialtyFee).toFixed(2)}</strong></div>` : ''}
+        <div style="display:flex;justify-content:space-between;margin-bottom:7px;"><span style="color:#94a3b8;">${isPickup ? 'SWFL Market Pickup' : escapeHtml(qEst?.shipZoneLabel || 'Est. USPS Shipping')}</span><strong style="color:${isPickup ? '#34d399' : '#00e5ff'};">${isPickup ? 'FREE ($0.00)' : `+$${Number(qEst?.shipFee || shippingCost).toFixed(2)}`}</strong></div>
+        <div style="border-top:1px dashed rgba(110,231,183,0.38);padding-top:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:11px;font-weight:900;color:#a7f3d0;">ESTIMATED TOTAL ($0 DUE TODAY)</span>
+          <strong style="font-size:19px;color:#39ff14;">${escapeHtml(qEst?.rangeLabel || '$0.00')}</strong>
+        </div>`
       : `
-        <div style="${tileStyle}">
-          <span style="${tagStyle}">${isQuote ? '🚚 USPS Shipping Destination &amp; Specs' : '🚚 USPS Shipping Destination'}</span>
-          <div style="font-size:19px;font-weight:900;color:#ffffff;margin-bottom:12px;">USPS Tracked Package (North Port Workshop)</div>
-          <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">Ship To Address</div>
-            <div style="font-size:14px;font-weight:800;color:#ffffff;line-height:1.4;">${escapeHtml(qEst?.shippingFullAddress || shippingAddress || fulfillment || 'Address on file')}</div>
-          </div>
-          ${isQuote && qEst?.shipLabel ? `
-          <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">Updated USPS Shipping Rate</div>
-            <div style="font-size:13.5px;font-weight:800;color:#34d399;">${escapeHtml(qEst.shipLabel)}</div>
-          </div>` : ''}
-          ${isQuote && qEst?.scale ? `
-          <div style="${infoBoxStyle}">
-            <div style="${lblStyle}">Selected Size &amp; Scale</div>
-            <div style="font-size:14px;font-weight:800;color:#ccff00;">${escapeHtml(qEst.scale)}</div>
-          </div>` : ''}
-          ${isQuote && qEst?.contactPref ? `
-          <div style="${infoBoxStyle}margin-bottom:0;">
-            <div style="${lblStyle}">Preferred Reply Method</div>
-            <div style="font-size:13.5px;font-weight:800;color:#38bdf8;">${escapeHtml(qEst.contactPref)}</div>
-          </div>` : ''}
-        </div>
-      `;
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px;"><span style="color:#94a3b8;">Items Subtotal</span><strong style="color:#fff;">$${subtotal.toFixed(2)}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:7px;"><span style="color:#94a3b8;">${isPickup ? 'SWFL Market Pickup' : 'USPS Ground Shipping'}</span><strong style="color:${isPickup ? '#34d399' : '#00e5ff'};">${isPickup ? 'FREE ($0.00)' : `$${shippingCost.toFixed(2)}`}</strong></div>
+        <div style="border-top:1px dashed rgba(110,231,183,0.38);padding-top:8px;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:11px;font-weight:900;color:#a7f3d0;">TOTAL PAID (VERIFIED)</span>
+          <strong style="font-size:19px;color:#39ff14;">$${totalCharged.toFixed(2)} USD</strong>
+        </div>`;
 
-    const footerBentoHtml = isQuote
+    const fulfillmentBoxHtml = isPickup
       ? `
-        <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24),rgba(6,182,212,0.18));">
-          <div>
-            <div style="font-size:13px;color:#d1fae5;margin-bottom:5px;line-height:1.5;">
-              Base Print: <strong>${escapeHtml(qEst?.baseRange || '')}</strong> &nbsp;|&nbsp;
-              Colors (${qEst?.colorCount || 1}): <strong style="color:#34d399;">Included ($0.00)</strong>
-              ${qEst?.specialtyFee ? ` &nbsp;|&nbsp; Specialty: <strong style="color:#c084fc;">+$${Number(qEst.specialtyFee).toFixed(2)}</strong>` : ''}
-              &nbsp;|&nbsp; ${isPickup ? 'SWFL Market Pickup:' : 'Est. USPS Shipping:'}
-              <strong style="color:#6ee7b7;">${isPickup ? 'FREE ($0.00)' : `+$${Number(qEst?.shipFee || shippingCost).toFixed(2)}`}</strong>
-            </div>
-            <div style="font-size:13px;color:#fde047;font-weight:800;">
-              ${freeMysteryMini ? '🐉 $25+ Order Bonus Eligible: 1 Free Mystery Hatchling Included!' : '🎲 Crit will confirm your exact final price before printing begins ($0.00 due today).'}
-            </div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#a7f3d0;">ESTIMATED TOTAL ($0 DUE TODAY)</div>
-            <div style="font-size:26px;font-weight:900;color:#ffffff;text-shadow:0 0 20px rgba(52,211,153,0.6);">${escapeHtml(qEst?.rangeLabel || '$0.00')}</div>
-          </div>
-        </div>
-      `
+        <div style="background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.45);border-radius:14px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:10px;font-weight:900;color:#34d399;letter-spacing:1.1px;margin-bottom:4px;">📍 FREE SWFL BOOTH PICKUP</div>
+          <div style="font-size:14.5px;font-weight:900;color:#fff;">🎪 ${escapeHtml(marketTitle)}</div>
+          <div style="font-size:12px;font-weight:800;color:#6ee7b7;margin:3px 0;">🕒 ${escapeHtml(pickupDate ? `${pickupDate} • ${pickupTime}` : pickupTime)}</div>
+          <div style="font-size:12px;color:#e2e8f0;margin-bottom:9px;">${escapeHtml(pickupAddr)}</div>
+          <a href="${escapeHtml(pickupMapUrl)}" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;padding:10px 14px;border-radius:12px;background:linear-gradient(90deg,#10b981,#06b6d4);color:#021310;font-weight:900;font-size:12.5px;text-decoration:none;">🗺️ Open Pickup Location in Google Maps ↗</a>
+        </div>`
       : `
-        <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24),rgba(6,182,212,0.18));">
-          <div>
-            <div style="font-size:13.5px;color:#d1fae5;margin-bottom:5px;">
-              Items Subtotal: <strong>$${subtotal.toFixed(2)}</strong> &nbsp;|&nbsp;
-              ${isPickup ? 'SWFL Market Booth Pickup:' : 'USPS Shipping:'}
-              <strong style="color:#6ee7b7;">${isPickup ? 'FREE ($0.00)' : `$${shippingCost.toFixed(2)}`}</strong>
-            </div>
-            <div style="font-size:13px;color:#fde047;font-weight:800;">
-              ${freeMysteryMini ? '🐉 $25+ Order Bonus: 1 Free Mystery Hatchling UNLOCKED &amp; Included!' : '🐉 Add $25+ on your next order for a Free Mystery Hatchling!'}
-            </div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:11px;font-weight:800;letter-spacing:1.5px;color:#a7f3d0;">TOTAL PAID</div>
-            <div style="font-size:26px;font-weight:900;color:#ffffff;text-shadow:0 0 20px rgba(52,211,153,0.6);">$${totalCharged.toFixed(2)} USD</div>
-          </div>
-        </div>
-      `;
+        <div style="background:rgba(0,229,255,0.1);border:1px solid rgba(0,229,255,0.4);border-radius:14px;padding:12px;margin-bottom:12px;font-size:12.5px;color:#e2e8f0;">
+          <div style="font-size:10px;font-weight:900;color:#00e5ff;letter-spacing:1.1px;margin-bottom:4px;">📦 USPS SHIPPING DESTINATION</div>
+          <strong style="color:#fff;">${escapeHtml(qEst?.shippingFullAddress || shippingAddress || fulfillment || 'US Shipping')}</strong>
+        </div>`;
 
     window.__nmLastReceiptOrderData = orderData;
 
     const emailSentOk = orderData.customerEmailSent !== false;
     const emailStatusLine = customerEmail
       ? emailSentOk
-        ? `<div id="nmReceiptEmailStatusLine" style="margin-top:4px;font-size:11.5px;font-weight:800;color:#34d399;">✅ Confirmation email sent to ${escapeHtml(customerEmail)} (check Inbox or Spam/Promotions) • 📲 Crew alerted</div>`
-        : `<div id="nmReceiptEmailStatusLine" style="margin-top:4px;font-size:11.5px;font-weight:800;color:#fbbf24;">⚠️ Email confirmation pending for ${escapeHtml(customerEmail)} — tap "Resend Email" below or print this receipt!</div>`
+        ? `<div id="nmReceiptEmailStatusLine" style="margin-top:6px;font-size:11px;font-weight:800;color:#6ee7b7;">✅ Confirmation email sent to ${escapeHtml(customerEmail)} (check Inbox or Spam) • 📲 Crew alerted</div>`
+        : `<div id="nmReceiptEmailStatusLine" style="margin-top:6px;font-size:11px;font-weight:800;color:#fbbf24;">⚠️ Email confirmation pending for ${escapeHtml(customerEmail)} — tap Resend Email below!</div>`
       : '';
 
     const modalOverlay = document.createElement('div');
     modalOverlay.id = 'nmCustomerReceiptModal';
     modalOverlay.style.cssText =
-      'position:fixed;inset:0;z-index:99999;background:rgba(3,9,8,0.9);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;';
+      'position:fixed;inset:0;z-index:99999;background:rgba(3,9,8,0.92);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;';
     modalOverlay.innerHTML = `
-      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;width:100%;max-width:790px;max-height:94vh;overflow-y:auto;background:#040d0c;color:#f0fdf4;border:1.5px solid rgba(110,231,183,0.42);border-radius:30px;padding:22px;position:relative;box-shadow:0 30px 80px rgba(0,0,0,0.92);">
-        <div style="position:absolute;width:480px;height:480px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.26),rgba(6,182,212,0.14),transparent 70%);top:40px;left:110px;filter:blur(70px);pointer-events:none;z-index:0;"></div>
-
-        <div style="position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;">
-          <!-- TILE 1: HERO HEADER BENTO TILE -->
-          <div style="${tileStyle}grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(16,185,129,0.24) 0%,rgba(255,255,255,0.06) 100%);">
-            <div style="display:flex;align-items:center;gap:14px;">
-              <img src="assets/circle_logo.png" alt="Nerdy Misfits" style="width:58px;height:58px;border-radius:18px;border:1.5px solid rgba(255,255,255,0.6);" />
-              <div>
-                <div style="font-size:10.5px;font-weight:800;letter-spacing:2px;color:#6ee7b7;text-transform:uppercase;">
-                  ${isQuote ? 'NERDY MISFITS • CUSTOM PRINT ORDER RECEIPT' : 'NERDY MISFITS • BENTO LIQUID GLASS RECEIPT'}
-                </div>
-                <div style="font-size:24px;font-weight:900;color:#ffffff;">Order #${escapeHtml(orderId)}</div>
-                <div style="font-size:12px;color:#a7f3d0;">Confirmed ${escapeHtml(timestamp)}</div>
-                ${emailStatusLine}
-              </div>
-            </div>
+      <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;width:100%;max-width:560px;max-height:94vh;overflow-y:auto;background:linear-gradient(155deg,#103b33 0%,#061816 55%,#040d0c 100%);color:#f0fdf4;border:1.5px solid #4ade80;border-radius:26px;overflow-x:hidden;box-shadow:0 28px 75px rgba(0,0,0,0.92),inset 0 2px 3px rgba(255,255,255,0.35);">
+        <!-- BOARDING PASS HEADER BAND -->
+        <div style="padding:16px 18px;background:linear-gradient(135deg,#0f4c3f,#083344);border-bottom:1px solid rgba(255,255,255,0.18);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:10px;">
-              <div style="text-align:right;background:rgba(0,0,0,0.38);border:1px solid rgba(110,231,183,0.5);padding:9px 16px;border-radius:16px;">
-                <div style="font-size:9.5px;color:#a7f3d0;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;">${escapeHtml(paymentStatus)}</div>
-                <div style="font-size:20px;font-weight:900;color:#34d399;">${isQuote ? `Est. ${escapeHtml(qEst?.rangeLabel || '$0.00')}` : `$${totalCharged.toFixed(2)} PAID`}</div>
-              </div>
-              <button type="button" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:rgba(255,255,255,0.1);border:1px solid rgba(110,231,183,0.4);color:#fff;border-radius:99px;padding:8px 14px;font-weight:800;cursor:pointer;" title="Close & Return Home">✕</button>
-            </div>
-          </div>
-
-          <!-- TILE 2: LEFT PICKUP / SHIPPING TILE -->
-          ${leftBentoTileHtml}
-
-          <!-- TILE 3: RIGHT CUSTOMER & ORDER PASS TILE -->
-          <div style="${tileStyle}display:flex;flex-direction:column;justify-content:space-between;">
-            <div>
-              <span style="${tagStyle}">👤 Customer &amp; Order Pass</span>
-              <div style="${infoBoxStyle}">
-                <div style="${lblStyle}">Customer Name</div>
-                <div style="font-size:14px;font-weight:800;color:#ffffff;">${escapeHtml(customerName)}</div>
-              </div>
-              ${customerEmail ? `<div style="${infoBoxStyle}"><div style="${lblStyle}">Confirmation Emailed To</div><div style="font-size:13px;font-weight:800;color:#38bdf8;word-break:break-all;">${escapeHtml(customerEmail)}</div></div>` : ''}
-              ${customerPhone ? `<div style="${infoBoxStyle}"><div style="${lblStyle}">Customer Phone</div><div style="font-size:14px;font-weight:800;color:#34d399;">${escapeHtml(customerPhone)}</div></div>` : ''}
-            </div>
-            <div style="${infoBoxStyle}margin-bottom:0;border-color:rgba(253,224,71,0.42);">
-              <div style="${lblStyle}color:#fde047;">${isQuote ? '🎲 What Happens Next?' : '🎪 Booth Pickup Instructions'}</div>
-              <div style="font-size:12px;color:#e2e8f0;line-height:1.45;">
-                ${isQuote
-                  ? `Crit has received your custom specs (<strong>#${escapeHtml(orderId)}</strong>) via email &amp; phone alert and will send your exact final quote shortly. Questions? Text/call <a href="tel:+19412661801" style="color:#34d399;font-weight:800;">941-266-1801</a>.`
-                  : `Show <strong>#${escapeHtml(orderId)}</strong> at the Nerdy Misfits booth${isPickup ? ` between <strong>${escapeHtml(pickupTime)}</strong>` : ''}. Need help? Text/call <a href="tel:+19412661801" style="color:#34d399;font-weight:800;">941-266-1801</a>.`
-                }
+              <img src="assets/circle_logo.png" alt="Nerdy Misfits" style="width:44px;height:44px;border-radius:12px;border:1.5px solid #fff;" />
+              <div>
+                <div style="font-size:9.5px;font-weight:900;letter-spacing:1.4px;color:#a7f3d0;">NERDY MISFITS • BOARDING PASS RECEIPT</div>
+                <div style="font-size:20px;font-weight:900;color:#fff;">#${escapeHtml(orderId)}</div>
+                <div style="font-size:11px;color:#d1fae5;">${escapeHtml(timestamp)}</div>
               </div>
             </div>
-          </div>
-
-          <!-- TILE 4: ORDERED LOOT / CUSTOM BUILD SHOWCASE BENTO TILE -->
-          <div style="${tileStyle}grid-column:1 / -1;">
-            <span style="${tagStyle}">${isQuote ? '🎨 Custom 3D Print Order Summary' : `🎒 Ordered 3D Printed Loot &amp; Merch (${items.length} ${items.length === 1 ? 'Item' : 'Items'})`}</span>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:4px;">
-              ${itemsCardsHtml}
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="background:rgba(0,0,0,0.42);border:1px solid #34d399;border-radius:12px;padding:6px 11px;text-align:right;">
+                <div style="font-size:8.5px;color:#6ee7b7;font-weight:800;">${isQuote ? '$0 DUE TODAY' : escapeHtml(paymentStatus)}</div>
+                <div style="font-size:17px;font-weight:900;color:#39ff14;">${isQuote ? escapeHtml(qEst?.rangeLabel || '$0.00') : `$${totalCharged.toFixed(2)}`}</div>
+              </div>
+              <button type="button" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:rgba(255,255,255,0.12);border:1px solid rgba(110,231,183,0.45);color:#fff;border-radius:99px;padding:7px 12px;font-weight:900;cursor:pointer;" title="Close & Return Home">✕</button>
             </div>
-            ${filamentsStripHtml}
           </div>
-
-          <!-- TILE 5: TOTALS / ESTIMATE & MYSTERY REWARD BENTO BAR -->
-          ${footerBentoHtml}
+          ${emailStatusLine}
         </div>
 
-        <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" onclick="window.print()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(110,231,183,0.4);color:#ffffff;border-radius:99px;padding:11px 18px;font-weight:800;cursor:pointer;">🖨️ Print / Save</button>
-            ${customerEmail ? `<button type="button" id="nmReceiptResendBtn" onclick="resendCurrentReceiptEmail()" style="background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.55);color:#38bdf8;border-radius:99px;padding:11px 18px;font-weight:800;cursor:pointer;">📧 Resend Email</button>` : ''}
+        <!-- BOARDING PASS BODY -->
+        <div style="padding:16px;">
+          ${buildSectionHtml}
+          <div style="background:rgba(4,13,12,0.72);border:1px solid rgba(255,255,255,0.15);border-radius:16px;padding:13px 14px;font-size:12.5px;margin-bottom:12px;">
+            <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;margin-bottom:7px;">💰 ESTIMATE &amp; PRICE LEDGER</div>
+            ${ledgerHtml}
           </div>
-          <button type="button" id="nmReceiptOkHomeBtn" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);border:1.5px solid rgba(255,255,255,0.85);color:#021310;border-radius:99px;padding:12px 32px;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,0.4);">OK — Back to Home ✓</button>
+          ${fulfillmentBoxHtml}
+          <div style="background:rgba(4,13,12,0.65);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:11px 13px;font-size:12px;color:#cbd5e1;line-height:1.45;">
+            <strong style="color:#fff;">👤 ${escapeHtml(customerName)}</strong><br/>
+            ${customerEmail ? `📧 ${escapeHtml(customerEmail)}` : ''}${customerPhone ? ` &nbsp;•&nbsp; 📞 ${escapeHtml(customerPhone)}` : ''}
+            ${freeMysteryMini ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);color:#fde047;font-weight:800;">🐉 $25+ Bonus: Free Mystery Hatchling Included!</div>` : ''}
+          </div>
+        </div>
+
+        <!-- PERFORATED BOARDING PASS STUB FOOTER -->
+        <div style="border-top:2px dashed rgba(110,231,183,0.42);padding:12px 16px;background:rgba(2,8,7,0.88);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <img src="assets/avatar_crit.png?v=3" alt="Crit" style="width:34px;height:34px;border-radius:50%;border:1.5px solid #ccff00;flex-shrink:0;" />
+            <div style="font-size:11.5px;color:#d1fae5;line-height:1.35;">
+              ${isQuote ? '<strong>Crit has your specs!</strong> Final exact quote coming shortly • <a href="tel:+19412661801" style="color:#39ff14;font-weight:800;">941-266-1801</a>' : `Show <strong>#${escapeHtml(orderId)}</strong> at pickup • <a href="tel:+19412661801" style="color:#39ff14;font-weight:800;">941-266-1801</a>`}
+            </div>
+          </div>
+          <span style="font-family:monospace;font-size:11px;font-weight:900;color:#6ee7b7;letter-spacing:1.5px;white-space:nowrap;">||| ||| | |||</span>
+        </div>
+
+        <!-- ACTION BUTTONS -->
+        <div style="padding:12px 16px 16px;background:rgba(2,8,7,0.95);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;gap:7px;flex-wrap:wrap;">
+            <button type="button" onclick="window.print()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(110,231,183,0.4);color:#ffffff;border-radius:99px;padding:10px 16px;font-size:12.5px;font-weight:800;cursor:pointer;">🖨️ Print / Save</button>
+            ${customerEmail ? `<button type="button" id="nmReceiptResendBtn" onclick="resendCurrentReceiptEmail()" style="background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.55);color:#38bdf8;border-radius:99px;padding:10px 16px;font-size:12.5px;font-weight:800;cursor:pointer;">📧 Resend Email</button>` : ''}
+          </div>
+          <button type="button" id="nmReceiptOkHomeBtn" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);border:1.5px solid rgba(255,255,255,0.85);color:#021310;border-radius:99px;padding:11px 28px;font-size:14.5px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,0.4);">OK — Back to Home ✓</button>
         </div>
       </div>
     `;
