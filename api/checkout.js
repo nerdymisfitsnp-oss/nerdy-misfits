@@ -101,7 +101,34 @@ export default async function handler(req, res) {
 
     // Note: Do NOT pass customer.phone into pre_populated_data.buyer_phone_number
     // because Square strictly rejects non-E.164 phone numbers with 400 Bad Request.
-    // Customer contact info is already included in the order note, Supabase, and email alert.
+    // Pre-populating buyer_email (when valid) ensures Square also links the customer's email.
+    const validBuyerEmail =
+      customer.email && String(customer.email).includes('@')
+        ? String(customer.email).trim()
+        : '';
+
+    const squareLinkBody = {
+      idempotency_key: idempotencyKey,
+      order: {
+        location_id: locationId,
+        reference_id: String(orderId).slice(0, 38),
+        line_items: lineItems
+      },
+      checkout_options: {
+        redirect_url: `https://www.nerdymisfits.com/?paid_order=${encodeURIComponent(orderId)}`,
+        ask_for_shipping_address: fulfillment.includes('Shipping'),
+        accepted_payment_methods: {
+          apple_pay: true,
+          google_pay: true,
+          cash_app_pay: true,
+          afterpay_clearpay: true
+        }
+      }
+    };
+    if (validBuyerEmail) {
+      squareLinkBody.pre_populated_data = { buyer_email: validBuyerEmail };
+    }
+
     const squareResponse = await fetch(
       'https://connect.squareup.com/v2/online-checkout/payment-links',
       {
@@ -111,24 +138,7 @@ export default async function handler(req, res) {
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          idempotency_key: idempotencyKey,
-          order: {
-            location_id: locationId,
-            reference_id: String(orderId).slice(0, 38),
-            line_items: lineItems
-          },
-          checkout_options: {
-            redirect_url: `https://www.nerdymisfits.com/?paid_order=${encodeURIComponent(orderId)}`,
-            ask_for_shipping_address: fulfillment.includes('Shipping'),
-            accepted_payment_methods: {
-              apple_pay: true,
-              google_pay: true,
-              cash_app_pay: true,
-              afterpay_clearpay: true
-            }
-          }
-        })
+        body: JSON.stringify(squareLinkBody)
       }
     );
 

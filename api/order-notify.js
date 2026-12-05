@@ -312,7 +312,111 @@ function buildDirectEmailHtml(order, isCustomerCopy = false) {
   return { html, attachments, pickupInfo };
 }
 
-async function sendDirectFallbackNotifications(orderPayload) {
+function buildPlainTextEmail(order, pickupInfo, isCustomerCopy = false) {
+  const isQuote = isCustomQuoteOrder(order);
+  const qEst = order.customQuoteEstimate || null;
+  const itemsText = (Array.isArray(order.items) ? order.items : [])
+    .map((it) => `- ${it.name || '3D Print Item'} (Qty x${it.qty || 1})${it.meta ? ` | ${it.meta}` : ''}`)
+    .join('\n');
+
+  const lines = [
+    isQuote
+      ? isCustomerCopy
+        ? `NERDY MISFITS — CUSTOM PRINT ORDER CONFIRMATION (#${order.orderId})`
+        : `NERDY MISFITS — NEW CUSTOM PRINT QUOTE (#${order.orderId})`
+      : `NERDY MISFITS — ORDER RECEIPT (#${order.orderId})`,
+    `Confirmed: ${order.timestamp}`,
+    `Customer: ${order.customerName}`,
+    `Email: ${order.customerEmail}`,
+    `Phone: ${order.customerPhone || 'Not provided'}`,
+    '',
+    pickupInfo.isPickup
+      ? `Pickup: ${pickupInfo.marketTitle}\nDate & Hours: ${pickupInfo.pickupDateLabel} • ${pickupInfo.pickupTimeWindow}\nAddress: ${pickupInfo.venueAddress}\nGoogle Maps: ${pickupInfo.googleMapsUrl}`
+      : `Fulfillment: ${order.fulfillment || 'US Shipping'}${order.shippingAddress ? `\nDetails: ${order.shippingAddress}` : ''}`,
+    '',
+    'Items:',
+    itemsText || '- Custom 3D Print Order',
+    '',
+    isQuote
+      ? `Estimated Total ($0.00 Due Today): ${qEst?.rangeLabel || 'Crit will confirm exact quote shortly'}`
+      : `Subtotal: $${Number(order.subtotal || 0).toFixed(2)} | Shipping: ${pickupInfo.isPickup ? 'FREE ($0.00)' : `$${Number(order.shippingCost || 0).toFixed(2)}`} | TOTAL PAID: $${Number(order.totalCharged || 0).toFixed(2)} USD`,
+    '',
+    'Questions? Reply directly to this email or call/text Nerdy Misfits at 941-266-1801.'
+  ];
+  return lines.join('\n');
+}
+
+async function recoverOrderFromSquareIfMissing(orderPayload) {
+  const accessToken = process.env.SQUARE_ACCESS_TOKEN;
+  if (!accessToken) return orderPayload;
+  const hasRealEmail =
+    orderPayload.customerEmail &&
+    orderPayload.customerEmail.includes('@') &&
+    orderPayload.customerEmail.toLowerCase() !== 'guest@nerdymisfits.com';
+  if (hasRealEmail && orderPayload.items?.length) return orderPayload;
+
+  try {
+    let locationId = process.env.SQUARE_LOCATION_ID || '';
+    if (!locationId) {
+      const locRes = await fetch('https://connect.squareup.com/v2/locations', {
+        headers: { 'Square-Version': '2024-10-17', Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
+      });
+      if (locRes.ok) {
+        const locData = await locRes.json();
+        locationId = (locData.locations || []).find((l) => l.status === 'ACTIVE')?.id || locData.locations?.[0]?.id || '';
+      }
+    }
+    if (!locationId) return orderPayload;
+
+    const searchRes = await fetch('https://connect.squareup.com/v2/orders/search', {
+      method: 'POST',
+      headers: { 'Square-Version': '2024-10-17', Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        location_ids: [locationId],
+        limit: 20,
+        query: { sort: { sort_field: 'CREATED_AT', sort_order: 'DESC' } }
+      })
+    });
+    if (!searchRes.ok) return orderPayload;
+    const searchData = await searchRes.json();
+    const matched = (searchData.orders || []).find(
+      (o) => String(o.reference_id || '').trim().toUpperCase() === String(orderPayload.orderId || '').trim().toUpperCase()
+    );
+    if (!matched) return orderPayload;
+
+    const firstNote = String(matched.line_items?.[0]?.note || '');
+    const emailMatch = firstNote.match(/([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i);
+    const nameMatch = firstNote.match(/Customer:\s*([^(|]+)/i);
+    const phoneMatch = firstNote.match(/\(([^/)]+)\s*\//);
+    const fulfMatch = firstNote.match(/Fulfillment:\s*([^|]+?)(?:\s+Customer:|$)/i);
+
+    const recoveredItems = (matched.line_items || []).map((li, i) => ({
+      id: `sq-${i}`,
+      name: li.name || '3D Print Item',
+      qty: Number(li.quantity || 1),
+      price: Number(li.base_price_money?.amount || 0) / 100,
+      meta: String(li.note || '').split('|')[0].trim(),
+      image: `${SITE_ORIGIN}/assets/circle_logo.png`
+    }));
+
+    const totalDollars = Number(matched.total_money?.amount || 0) / 100;
+    return {
+      ...orderPayload,
+      customerName: nameMatch ? nameMatch[1].trim() : orderPayload.customerName,
+      customerEmail: emailMatch ? emailMatch[1].trim() : orderPayload.customerEmail,
+      customerPhone: phoneMatch ? phoneMatch[1].trim() : orderPayload.customerPhone,
+      fulfillment: fulfMatch ? fulfMatch[1].trim() : orderPayload.fulfillment,
+      items: orderPayload.items?.length ? orderPayload.items : recoveredItems,
+      totalCharged: orderPayload.totalCharged || totalDollars,
+      subtotal: orderPayload.subtotal || totalDollars
+    };
+  } catch (_) {
+    return orderPayload;
+  }
+}
+
+async function sendDirectFallbackNotifications(rawOrderPayload) {
+  const orderPayload = await recoverOrderFromSquareIfMissing(rawOrderPayload);
   const gmailUser = (process.env.GMAIL_USER || DEFAULT_NOTIFY_EMAIL).trim();
   const gmailPass = (process.env.GMAIL_APP_PASSWORD || DEFAULT_GMAIL_APP_PASS).replace(/\s+/g, '');
   const notifyEmail = (orderPayload.notifyEmail || DEFAULT_NOTIFY_EMAIL).trim();
@@ -322,61 +426,77 @@ async function sendDirectFallbackNotifications(orderPayload) {
 
   const deliveryResults = { via: 'vercel_direct_fallback' };
 
-  // 1. Send Owner Email + Customer Confirmation Email via Gmail SMTP
+  // 1. Send Owner Email + Customer Confirmation Email via Gmail SMTP (multipart text + html)
   try {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: { user: gmailUser, pass: gmailPass }
-    });
+    const createTransporter = () =>
+      nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user: gmailUser, pass: gmailPass }
+      });
 
     const ownerMail = buildDirectEmailHtml(orderPayload, false);
+    const ownerText = buildPlainTextEmail(orderPayload, pickupInfo, false);
     const ownerSubject = isQuote
       ? `🎲 CUSTOM QUOTE #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''} — ${orderPayload.customerName}`
       : `✅ PAID ORDER #${orderPayload.orderId} — $${Number(orderPayload.totalCharged || 0).toFixed(2)} (${orderPayload.customerName})`;
 
-    const ownerInfo = await transporter.sendMail({
+    const ownerTransporter = createTransporter();
+    const ownerInfo = await ownerTransporter.sendMail({
       from: `"Nerdy Misfits Alerts" <${gmailUser}>`,
       to: notifyEmail,
       replyTo: orderPayload.customerEmail?.includes('@') ? orderPayload.customerEmail : undefined,
       subject: ownerSubject,
+      text: ownerText,
       html: ownerMail.html,
       attachments: ownerMail.attachments
     });
 
     let customerReceiptSent = false;
     let customerMessageId = null;
+    let customerEmailError = null;
     const custEmail = String(orderPayload.customerEmail || '').trim();
     if (custEmail.includes('@') && custEmail.toLowerCase() !== 'guest@nerdymisfits.com') {
-      try {
-        const custMail = buildDirectEmailHtml(orderPayload, true);
-        const custSubject = isQuote
-          ? `🧾 Your Nerdy Misfits Custom Print Confirmation #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''}`
-          : pickupInfo.isPickup
-            ? `🧾 Your Nerdy Misfits Receipt #${orderPayload.orderId} — Pickup Location, Time & Google Maps Link`
-            : `🧾 Your Nerdy Misfits Order Receipt #${orderPayload.orderId}`;
+      const custMail = buildDirectEmailHtml(orderPayload, true);
+      const custText = buildPlainTextEmail(orderPayload, pickupInfo, true);
+      const custSubject = isQuote
+        ? `Your Nerdy Misfits Custom Print Confirmation #${orderPayload.orderId}${qEst?.rangeLabel ? ` (Est. ${qEst.rangeLabel})` : ''}`
+        : pickupInfo.isPickup
+          ? `Your Nerdy Misfits Receipt #${orderPayload.orderId} — Pickup Location, Time & Map`
+          : `Your Nerdy Misfits Order Receipt #${orderPayload.orderId}`;
 
-        const custInfo = await transporter.sendMail({
-          from: `"Nerdy Misfits" <${gmailUser}>`,
-          to: custEmail,
-          replyTo: gmailUser,
-          subject: custSubject,
-          html: custMail.html,
-          attachments: custMail.attachments
-        });
-        customerReceiptSent = true;
-        customerMessageId = custInfo.messageId;
-      } catch (_) {
-        customerReceiptSent = false;
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const custTransporter = createTransporter();
+          const custInfo = await custTransporter.sendMail({
+            from: `"Nerdy Misfits" <${gmailUser}>`,
+            to: custEmail,
+            replyTo: gmailUser,
+            subject: custSubject,
+            text: custText,
+            html: custMail.html,
+            attachments: custMail.attachments
+          });
+          customerReceiptSent = true;
+          customerMessageId = custInfo.messageId;
+          customerEmailError = null;
+          break;
+        } catch (custErr) {
+          customerEmailError = custErr?.message || String(custErr);
+        }
       }
+    } else {
+      customerEmailError = `Invalid or missing customerEmail: "${custEmail}"`;
     }
 
     deliveryResults.gmailSmtp = {
       ok: true,
       messageId: ownerInfo.messageId,
+      customerEmail: custEmail,
       customerReceiptSent,
-      customerMessageId
+      customerMessageId,
+      customerEmailError
     };
   } catch (smtpErr) {
     deliveryResults.gmailSmtp = { ok: false, error: smtpErr?.message || String(smtpErr) };
@@ -567,6 +687,8 @@ export default async function handler(req, res) {
       ok: true,
       orderId: orderPayload.orderId,
       notifyEmail: targetEmail,
+      customerEmail: deliveryResults?.gmailSmtp?.customerEmail || orderPayload.customerEmail,
+      customerReceiptSent: Boolean(deliveryResults?.gmailSmtp?.customerReceiptSent),
       pickupInfo,
       deliveryResults
     });

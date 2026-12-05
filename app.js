@@ -2176,8 +2176,7 @@
             });
 
             try {
-              sessionStorage.setItem('nm_pending_order_id', orderId);
-              sessionStorage.setItem('nm_last_order_receipt', JSON.stringify({
+              const receiptSnapshot = JSON.stringify({
                 orderId,
                 customer,
                 fulfillment,
@@ -2189,7 +2188,11 @@
                 freeMysteryMini: freeMiniUnlocked,
                 paymentStatus: 'PAID (Square Verified)',
                 timestamp: new Date().toLocaleString('en-US')
-              }));
+              });
+              sessionStorage.setItem('nm_pending_order_id', orderId);
+              sessionStorage.setItem('nm_last_order_receipt', receiptSnapshot);
+              localStorage.setItem('nm_last_order_receipt', receiptSnapshot);
+              localStorage.setItem(`nm_order_${orderId}`, receiptSnapshot);
             } catch (_) {}
 
             window.location.href = data.url;
@@ -3506,6 +3509,15 @@
         </div>
       `;
 
+    window.__nmLastReceiptOrderData = orderData;
+
+    const emailSentOk = orderData.customerEmailSent !== false;
+    const emailStatusLine = customerEmail
+      ? emailSentOk
+        ? `<div id="nmReceiptEmailStatusLine" style="margin-top:4px;font-size:11.5px;font-weight:800;color:#34d399;">✅ Confirmation email sent to ${escapeHtml(customerEmail)} (check Inbox or Spam/Promotions) • 📲 Crew alerted</div>`
+        : `<div id="nmReceiptEmailStatusLine" style="margin-top:4px;font-size:11.5px;font-weight:800;color:#fbbf24;">⚠️ Email confirmation pending for ${escapeHtml(customerEmail)} — tap "Resend Email" below or print this receipt!</div>`
+      : '';
+
     const modalOverlay = document.createElement('div');
     modalOverlay.id = 'nmCustomerReceiptModal';
     modalOverlay.style.cssText =
@@ -3525,7 +3537,7 @@
                 </div>
                 <div style="font-size:24px;font-weight:900;color:#ffffff;">Order #${escapeHtml(orderId)}</div>
                 <div style="font-size:12px;color:#a7f3d0;">Confirmed ${escapeHtml(timestamp)}</div>
-                ${customerEmail ? `<div style="margin-top:4px;font-size:11.5px;font-weight:800;color:#34d399;">✅ Confirmation email sent to ${escapeHtml(customerEmail)} • 📲 Crew alerted</div>` : ''}
+                ${emailStatusLine}
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
@@ -3576,12 +3588,60 @@
         </div>
 
         <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;">
-          <button type="button" onclick="window.print()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(110,231,183,0.4);color:#ffffff;border-radius:99px;padding:11px 22px;font-weight:800;cursor:pointer;">🖨️ Print / Save Receipt</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="window.print()" style="background:rgba(255,255,255,0.08);border:1px solid rgba(110,231,183,0.4);color:#ffffff;border-radius:99px;padding:11px 18px;font-weight:800;cursor:pointer;">🖨️ Print / Save</button>
+            ${customerEmail ? `<button type="button" id="nmReceiptResendBtn" onclick="resendCurrentReceiptEmail()" style="background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.55);color:#38bdf8;border-radius:99px;padding:11px 18px;font-weight:800;cursor:pointer;">📧 Resend Email</button>` : ''}
+          </div>
           <button type="button" id="nmReceiptOkHomeBtn" onclick="dismissCustomerReceiptToHome(${isQuote ? 'true' : 'false'})" style="background:linear-gradient(90deg,#10b981 0%,#06b6d4 100%);border:1.5px solid rgba(255,255,255,0.85);color:#021310;border-radius:99px;padding:12px 32px;font-size:15px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(16,185,129,0.4);">OK — Back to Home ✓</button>
         </div>
       </div>
     `;
     document.body.appendChild(modalOverlay);
+  };
+
+  window.resendCurrentReceiptEmail = async function () {
+    const od = window.__nmLastReceiptOrderData;
+    if (!od) return;
+    const btn = document.getElementById('nmReceiptResendBtn');
+    const statusLine = document.getElementById('nmReceiptEmailStatusLine');
+    if (btn) { btn.disabled = true; btn.textContent = '📧 Sending...'; }
+    try {
+      const res = await window.sendMisfitOrderNotification({
+        action: 'confirm_paid',
+        forceResend: true,
+        orderId: od.orderId || od.order_id,
+        notifyEmail: 'nerdymisfitsnp@gmail.com',
+        paymentStatus: od.paymentStatus || od.status || 'PAID (Square Verified)',
+        customer: {
+          name: od.customerName || od.customer?.name || 'Misfit Customer',
+          email: od.customerEmail || od.customer?.email || '',
+          phone: od.customerPhone || od.customer?.phone || '',
+          address: od.shippingAddress || od.customer?.address || ''
+        },
+        fulfillment: od.fulfillment,
+        items: od.items || [],
+        customQuoteEstimate: od.customQuoteEstimate || undefined,
+        subtotal: od.subtotal || 0,
+        shippingCost: od.shippingCost || 0,
+        totalCharged: od.totalCharged || 0,
+        freeMysteryMini: Boolean(od.freeMysteryMini)
+      });
+      const ok = Boolean(res?.customerReceiptSent || res?.deliveryResults?.gmailSmtp?.customerReceiptSent || res?.smtpResult?.customerReceiptSent);
+      if (ok) {
+        if (btn) btn.textContent = '✅ Email Sent!';
+        if (statusLine) {
+          statusLine.style.color = '#34d399';
+          statusLine.textContent = `✅ Receipt email sent to ${od.customerEmail || od.customer?.email}! Check Inbox or Spam/Promotions.`;
+        }
+        showToast('📧 Receipt email sent! Check your Inbox (or Spam/Promotions folder).');
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = '📧 Retry Email'; }
+        showToast('⚠️ Could not resend email right now — please tap Print / Save Receipt.');
+      }
+    } catch (_) {
+      if (btn) { btn.disabled = false; btn.textContent = '📧 Retry Email'; }
+      showToast('⚠️ Network error resending receipt email.');
+    }
   };
 
   initAllViews();
@@ -3596,7 +3656,10 @@
         showToast(`🎉 Payment Confirmed! Preparing your Order #${paidOrderId} receipt...`);
         let cachedOrder = null;
         try {
-          const cachedRaw = sessionStorage.getItem('nm_last_order_receipt');
+          const cachedRaw =
+            localStorage.getItem(`nm_order_${paidOrderId}`) ||
+            localStorage.getItem('nm_last_order_receipt') ||
+            sessionStorage.getItem('nm_last_order_receipt');
           if (cachedRaw) cachedOrder = JSON.parse(cachedRaw);
         } catch (_) {}
 
@@ -3623,17 +3686,35 @@
         }
 
         const notifyRes = await window.sendMisfitOrderNotification(notifyPayload);
-        showToast(`✅ Order #${paidOrderId} Paid & Confirmed! Confirmation sent to your email.`);
+        const custEmailSent = Boolean(
+          notifyRes?.customerReceiptSent ||
+          notifyRes?.deliveryResults?.gmailSmtp?.customerReceiptSent ||
+          notifyRes?.smtpResult?.customerReceiptSent
+        );
+        showToast(
+          custEmailSent
+            ? `✅ Order #${paidOrderId} Paid & Confirmed! Receipt emailed to you.`
+            : `✅ Order #${paidOrderId} Paid & Confirmed! Here is your receipt.`
+        );
         if (notifyRes && notifyRes.order) {
           window.showCustomerOrderReceiptModal({
             ...notifyRes.order,
-            pickupInfo: notifyRes.pickupInfo
+            pickupInfo: notifyRes.pickupInfo,
+            customerEmailSent: custEmailSent
           });
         } else if (cachedOrder) {
           window.showCustomerOrderReceiptModal({
             ...cachedOrder,
             orderId: paidOrderId,
-            pickupInfo: notifyRes?.pickupInfo || cachedOrder.pickupInfo
+            pickupInfo: notifyRes?.pickupInfo || cachedOrder.pickupInfo,
+            customerEmailSent: custEmailSent
+          });
+        } else if (notifyRes) {
+          window.showCustomerOrderReceiptModal({
+            orderId: paidOrderId,
+            customerEmail: notifyRes.customerEmail || '',
+            pickupInfo: notifyRes.pickupInfo,
+            customerEmailSent: custEmailSent
           });
         }
         // Clean URL query params so refreshing doesn't re-run
