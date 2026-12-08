@@ -4316,11 +4316,35 @@ html, body {
 
 
 /* ==========================================================================
-   19. MOBILE TOP "WHERE WE'LL BE NEXT" MAPS BANNER + HOME BUTTON
+   19. MOBILE TOP "WHERE WE'LL BE NEXT" MAPS BANNER + UNIVERSAL HOME BUTTON
    ========================================================================== */
-.btn-mobile-home,
 .mobile-next-dest-bar {
   display: none;
+}
+
+.btn-mobile-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 99px;
+  background: rgba(57, 255, 20, 0.14);
+  border: 1.5px solid rgba(57, 255, 20, 0.65);
+  color: var(--neon-green);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-mobile-home:hover {
+  background: rgba(57, 255, 20, 0.24);
+  box-shadow: 0 0 14px rgba(57, 255, 20, 0.35);
+  transform: translateY(-1px);
 }
 
 @keyframes mndPulse {
