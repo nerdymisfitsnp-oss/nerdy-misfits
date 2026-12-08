@@ -205,6 +205,17 @@
   // ========================================================================
   let lastPreviewedCrew = '';
   let isDialManualHover = false;
+  let isOrbitPaused = false;
+  const ORBIT_CREW_ORDER = ['glitch', 'fokal', 'crit', 'justus', 'booksy', 'inky', 'pixel'];
+  const ORBIT_COLOR_MAP = {
+    glitch: '#39ff14',
+    fokal: '#ff2a85',
+    crit: '#ccff00',
+    justus: '#ff9f1c',
+    booksy: '#ff00a8',
+    inky: '#00e5ff',
+    pixel: '#c042ff'
+  };
 
   window.previewCrewMember = function (crewKey, fromHover) {
     if (fromHover) isDialManualHover = true;
@@ -219,6 +230,10 @@
     if (lastPreviewedCrew === crewKey) return;
     lastPreviewedCrew = crewKey;
 
+    const accentHex = ORBIT_COLOR_MAP[crewKey] || '#39ff14';
+    const stageEl = document.getElementById('logoCircleStage');
+    if (stageEl) stageEl.style.setProperty('--active-crew-color', accentHex);
+
     const spotImg = document.getElementById('spotImg');
     if (spotImg) {
       spotImg.src = profile.sprite;
@@ -232,6 +247,7 @@
     const spotCard = document.getElementById('hubSpotlightCard');
     if (spotCard) {
       spotCard.style.borderColor = profile.color;
+      spotCard.style.setProperty('--active-crew-color', accentHex);
     }
 
     document.getElementById('spotRole').textContent = profile.role;
@@ -246,32 +262,85 @@
 
   window.releaseDialHover = function () {
     isDialManualHover = false;
-    updateRightmostTurntableCoin();
+    if (!isOrbitPaused) updateRightmostTurntableCoin();
+  };
+
+  window.toggleOrbitSpin = function (forcePaused) {
+    isOrbitPaused = typeof forcePaused === 'boolean' ? forcePaused : !isOrbitPaused;
+    const stage = document.getElementById('logoCircleStage');
+    if (stage) stage.classList.toggle('orbit-paused', isOrbitPaused);
+    const btn = document.getElementById('orbitSpinToggleBtn');
+    if (btn) btn.textContent = isOrbitPaused ? '▶ Spin' : '⏸ Pause';
+  };
+
+  window.stepOrbitCrew = function (delta) {
+    const curIdx = Math.max(0, ORBIT_CREW_ORDER.indexOf(lastPreviewedCrew || 'glitch'));
+    const nextIdx = (curIdx + delta + ORBIT_CREW_ORDER.length) % ORBIT_CREW_ORDER.length;
+    window.toggleOrbitSpin(true);
+    window.previewCrewMember(ORBIT_CREW_ORDER[nextIdx], false);
+  };
+
+  window.spinRandomCrew = function () {
+    const pool = ORBIT_CREW_ORDER.filter((k) => k !== lastPreviewedCrew);
+    const pick = pool[Math.floor(Math.random() * pool.length)] || 'crit';
+    window.toggleOrbitSpin(true);
+    window.previewCrewMember(pick, false);
+    if (typeof showToast === 'function') {
+      const p = CREW_PROFILES[pick];
+      if (p) showToast(`🎲 Spotlight landed on ${p.name}!`);
+    }
+  };
+
+  window.toggleMobileSearchBar = function (forceOpen) {
+    const header = document.querySelector('.top-sheet-header');
+    if (!header) return;
+    const isOpen = typeof forceOpen === 'boolean' ? forceOpen : !header.classList.contains('mobile-search-open');
+    header.classList.toggle('mobile-search-open', isOpen);
+    if (isOpen) {
+      const inp = document.getElementById('globalSearchInput');
+      if (inp) setTimeout(() => inp.focus(), 60);
+    }
+  };
+
+  window.toggleMobileCrewSheet = function (forceOpen) {
+    const sheet = document.getElementById('mobileCrewSheet');
+    if (!sheet) return;
+    const isOpen = typeof forceOpen === 'boolean' ? forceOpen : !sheet.classList.contains('open');
+    sheet.classList.toggle('open', isOpen);
+    sheet.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+  };
+
+  window.pickMobileCrew = function (tabKey) {
+    window.toggleMobileCrewSheet(false);
+    window.switchCrewTab(tabKey);
   };
 
   function updateRightmostTurntableCoin() {
-    if (isDialManualHover) return;
+    if (isDialManualHover || isOrbitPaused) return;
     const glitchView = document.getElementById('view-glitch');
     if (!glitchView || !glitchView.classList.contains('active')) return;
 
     const nodes = document.querySelectorAll('#orbitRotatingDial .orbit-gremlin-node[data-crew]');
     if (!nodes.length) return;
 
-    let rightmostKey = null;
-    let maxRightX = -Infinity;
+    // On Mobile, spotlight the BOTTOM-MOST coin (closest to the Spotlight Card below the wheel).
+    // On Desktop PC, spotlight the RIGHTMOST coin (closest to the Spotlight Card on the right).
+    const isMobileViewport = window.innerWidth <= 768;
+    let bestKey = null;
+    let bestScore = -Infinity;
 
     nodes.forEach((node) => {
       const rect = node.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
-      const centerX = rect.left + rect.width * 0.5;
-      if (centerX > maxRightX) {
-        maxRightX = centerX;
-        rightmostKey = node.getAttribute('data-crew');
+      const score = isMobileViewport ? (rect.top + rect.height * 0.5) : (rect.left + rect.width * 0.5);
+      if (score > bestScore) {
+        bestScore = score;
+        bestKey = node.getAttribute('data-crew');
       }
     });
 
-    if (rightmostKey) {
-      window.previewCrewMember(rightmostKey, false);
+    if (bestKey) {
+      window.previewCrewMember(bestKey, false);
     }
   }
 
@@ -321,6 +390,18 @@
     if (tabKey !== 'admin' && typeof window.trackAnalyticsEvent === 'function') {
       window.trackAnalyticsEvent('tab_view', tabKey, null);
     }
+
+    // Sync mobile Liquid-Glass bottom dock & crew sheet active state
+    document.querySelectorAll('.nm-dock-btn[data-dock]').forEach((b) => {
+      const dk = b.getAttribute('data-dock');
+      const isCrewSub = ['fokal', 'crit', 'justus', 'booksy', 'pixel'].includes(tabKey);
+      b.classList.toggle('active', dk === tabKey || (dk === 'crew' && isCrewSub));
+    });
+    document.querySelectorAll('.nm-sheet-crew-btn[data-crew]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-crew') === tabKey);
+    });
+    if (typeof window.toggleMobileCrewSheet === 'function') window.toggleMobileCrewSheet(false);
+    if (typeof window.toggleMobileSearchBar === 'function') window.toggleMobileSearchBar(false);
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -2023,6 +2104,11 @@
     const { totalCount, subtotal, shipping, totalCharged, isShipping, freeMiniUnlocked, shipCalc } = getCartTotals();
 
     document.getElementById('cartCountBadge').textContent = totalCount;
+    const dockBadge = document.getElementById('dockCartBadge');
+    if (dockBadge) {
+      dockBadge.textContent = totalCount;
+      dockBadge.style.display = totalCount > 0 ? 'inline-flex' : 'none';
+    }
     document.getElementById('cartSubtotalText').textContent = `$${subtotal.toFixed(2)}`;
 
     const cityStateZipRow = document.getElementById('cartShippingCityStateZipRow');
@@ -4244,6 +4330,18 @@
     const homeGridEl = document.getElementById('homeMarketsGrid');
     if (homeRangeEl) homeRangeEl.textContent = formatDateRangeBanner(homeSlice);
     if (homeGridEl) homeGridEl.innerHTML = renderScheduleCardsHtml(homeSlice, todayIso);
+
+    // 1b. Update All-Star Showcase "Next SWFL Booth" card with live next upcoming event
+    const nextEv = allUpcoming[0];
+    const asTitle = document.getElementById('allstarNextMarketTitle');
+    const asSub = document.getElementById('allstarNextMarketSub');
+    if (nextEv && asTitle && asSub) {
+      asTitle.textContent = nextEv.displayTitle || 'SWFL Weekend Market';
+      const dateStr = nextEv.dayLabel || nextEv.date || '';
+      const timeStr = nextEv.timeLabel || '';
+      const cityStr = nextEv.cityShort || nextEv.city || 'SWFL';
+      asSub.textContent = `${dateStr} • ${timeStr} • ${cityStr}`;
+    }
 
     // 2. Update Markets & All Tab based on activeCalendarWindow ('week' = 6, 'month' = 18, 'all' = 48)
     const countLimit = activeCalendarWindow === 'week' ? 6 : (activeCalendarWindow === 'month' ? 18 : 48);

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@600;700;800&family=Metal+Mania&family=Outfit:wght@600;700;800;900&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Righteous&family=Rubik+Glitch&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261205b" />
+  <link rel="stylesheet" href="styles.css?v=20261208a" />
 </head>
 <body>
 
@@ -45,18 +45,21 @@
 
       <!-- Pickup Pill, Social Links, Cake? Button & Stash Cart -->
       <div class="header-right-actions">
-        <a href="https://www.youtube.com/@NerdyMisfits" target="_blank" rel="noopener noreferrer" class="btn-cake-pill" title="Watch The Nerdy Misfits on YouTube (@NerdyMisfits)" style="border-color:rgba(255,0,168,0.55);color:#ff4dc4;">
+        <button type="button" id="mobileSearchToggleBtn" class="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" aria-label="Search 526 creations" title="Search 526 creations">
+          <span>🔍</span>
+        </button>
+        <a href="https://www.youtube.com/@NerdyMisfits" target="_blank" rel="noopener noreferrer" class="btn-cake-pill btn-social-header" title="Watch The Nerdy Misfits on YouTube (@NerdyMisfits)" style="border-color:rgba(255,0,168,0.55);color:#ff4dc4;">
           <span>▶ YouTube</span>
         </a>
-        <a href="https://www.tiktok.com/@nerdymisfits" target="_blank" rel="noopener noreferrer" class="btn-cake-pill" title="Follow The Nerdy Misfits on TikTok (@nerdymisfits)" style="border-color:rgba(0,229,255,0.55);color:#00e5ff;">
+        <a href="https://www.tiktok.com/@nerdymisfits" target="_blank" rel="noopener noreferrer" class="btn-cake-pill btn-social-header" title="Follow The Nerdy Misfits on TikTok (@nerdymisfits)" style="border-color:rgba(0,229,255,0.55);color:#00e5ff;">
           <span>♪ TikTok</span>
         </a>
         <button type="button" id="cakeHeaderBtn" class="btn-cake-pill" onclick="toggleCakeSong()" title="The Cake Is Not A Lie — Play Portal: Still Alive">
-          <span>🎂 Cake?</span>
+          <span>🎂 <span class="cake-label-txt">Cake?</span></span>
         </button>
         <span class="free-ship-pill" id="headerFulfillmentPill">📍 SWFL Market Pickup &amp; US Shipping</span>
         <button id="openCartBtn" class="stash-cart-btn">
-          <span>🎒 My Stash</span>
+          <span>🎒 <span class="stash-label-txt">My Stash</span></span>
           <span id="cartCountBadge" class="stash-count">0</span>
         </button>
       </div>
@@ -150,19 +153,25 @@
   <main id="view-glitch" class="tab-view-panel active">
     <div class="container">
 
-      <!-- HERO: THE 7 MISFITS CREW MEMBERS ORBITING SLOWLY AROUND THE NERDY MISFITS LOGO -->
+      <!-- HERO: UPGRADED HOLOGRAPHIC LIQUID-GLASS SPINNING CREW WHEEL + SPOTLIGHT -->
       <div class="hub-hero-grid">
-        <!-- Left: Slowly Rotating Circular Dial Around the Logo -->
-        <div class="logo-circle-stage">
-          <div class="orbit-dashed-ring"></div>
+        <!-- Left: Upgraded Next-Gen Holographic Spinning Crew Wheel -->
+        <div class="orbit-wheel-column">
+          <div class="logo-circle-stage" id="logoCircleStage">
+            <div class="orbit-aura-backdrop" id="orbitAuraBackdrop" aria-hidden="true"></div>
+            <div class="orbit-holo-ring-outer" aria-hidden="true"></div>
+            <div class="orbit-holo-ring-inner" aria-hidden="true"></div>
+            <div class="orbit-dashed-ring"></div>
+            <div class="orbit-spotlight-notch" aria-hidden="true"></div>
 
-          <!-- Center Stationary Smiley Medallion -->
-          <div class="center-logo-hub" onclick="switchCrewTab('markets')" title="Click to browse all 526 creations">
-            <img src="assets/smiley_hub.png?v=3" alt="Nerdy Misfits Smiley" />
-          </div>
+            <!-- Center Stationary Smiley Medallion -->
+            <div class="center-logo-hub" onclick="switchCrewTab('markets')" title="Click to browse all 526 creations">
+              <img src="assets/smiley_hub.png?v=3" alt="Nerdy Misfits Smiley" />
+              <span class="center-hub-pill">526 PRINTS</span>
+            </div>
 
-          <!-- Slowly Rotating Dial Ring Containing All 7 Crew Members -->
-          <div class="orbit-rotating-dial" id="orbitRotatingDial">
+            <!-- Slowly Rotating Dial Ring Containing All 7 Crew Members -->
+            <div class="orbit-rotating-dial" id="orbitRotatingDial">
             <!-- Pos 1: GLITCH -->
             <div class="orbit-gremlin-node glitch-node orbit-pos-1"
                  data-crew="glitch"
@@ -247,12 +256,21 @@
               <span class="orbit-name-badge">PIXEL</span>
             </div>
           </div>
+          </div>
+
+          <!-- Tactile Spinning Wheel Controls (PC + Thumb-Friendly Mobile!) -->
+          <div class="orbit-wheel-controls" aria-label="Spinning Crew Wheel Controls">
+            <button type="button" class="orbit-ctrl-btn" onclick="stepOrbitCrew(-1)" title="Previous Crew Member">◀ Prev</button>
+            <button type="button" class="orbit-ctrl-btn orbit-ctrl-primary" id="orbitSpinToggleBtn" onclick="toggleOrbitSpin()" title="Pause or Resume Wheel Spin">⏸ Pause</button>
+            <button type="button" class="orbit-ctrl-btn" onclick="stepOrbitCrew(1)" title="Next Crew Member">Next ▶</button>
+            <button type="button" class="orbit-ctrl-btn orbit-ctrl-accent" onclick="spinRandomCrew()" title="Pick a Random Misfit!">🎲</button>
+          </div>
         </div>
 
         <!-- Right: Interactive Gremlin Spotlight Card (Updates when hovering the dial!) -->
         <div class="crew-spotlight-card" id="hubSpotlightCard">
           <div class="spotlight-eyebrow">
-            <span>✨ AUTO-SPOTLIGHTING RIGHTMOST TURNTABLE COIN • HOVER OR CLICK ANY MISFIT</span>
+            <span>✨ LIVE SPINNING CREW WHEEL • TAP ANY MISFIT OR USE CONTROLS</span>
           </div>
 
           <div class="spotlight-flex">
@@ -293,6 +311,57 @@
           </div>
         </div>
       </div>
+
+      <!-- ================================================================
+           LIQUID-GLASS ALL-STAR SHOWCASE STRIP (SHOWS OFF EVERYTHING FAST ON PC & MOBILE!)
+           ================================================================ -->
+      <section class="nm-allstar-strip" aria-label="Explore Everything at Nerdy Misfits">
+        <button type="button" class="nm-allstar-card allstar-cyan" onclick="switchCrewTab('inky')">
+          <div class="allstar-top">
+            <span class="allstar-kicker">🎨 INKY'S STUDIO</span>
+            <span class="allstar-price-pill">From $4</span>
+          </div>
+          <div class="allstar-title">Custom 3D Prints</div>
+          <div class="allstar-spools">
+            <img src="assets/filaments/3dhojor-purple-gold-silk-pla.jpg" alt="Purple Gold Silk PLA" loading="lazy" />
+            <img src="assets/filaments/3dhojor-glow-in-dark-blue-pla.jpg" alt="Glow Blue PLA" loading="lazy" />
+            <img src="assets/filaments/3dhojor-matte-green-purple-pla.jpg" alt="Matte Green Purple PLA" loading="lazy" />
+            <span class="allstar-spool-more">+162</span>
+          </div>
+          <div class="allstar-sub">165 live filaments • Colors included!</div>
+        </button>
+
+        <button type="button" class="nm-allstar-card allstar-pink" onclick="switchCrewTab('markets')">
+          <div class="allstar-top">
+            <span class="allstar-kicker">📍 NEXT SWFL BOOTH</span>
+            <span class="allstar-price-pill">Free Pickup</span>
+          </div>
+          <div class="allstar-title" id="allstarNextMarketTitle">SWFL Weekend Markets</div>
+          <div class="allstar-sub" id="allstarNextMarketSub">North Port &amp; Englewood • Tap for map &amp; hours →</div>
+        </button>
+
+        <a href="https://a.co/d/06aS3bZN" target="_blank" rel="noopener" class="nm-allstar-card allstar-purple" onclick="if(window.trackAnalyticsEvent)window.trackAnalyticsEvent('coloring_book_click','glitch','AllStar Coloring Book')">
+          <div class="allstar-media-row">
+            <img src="assets/coloring_book_cover.jpg" alt="Nerdy Misfits Coloring Book" class="allstar-book-thumb" loading="lazy" />
+            <div>
+              <span class="allstar-kicker">📚 AMAZON</span>
+              <div class="allstar-title">Coloring Book</div>
+              <div class="allstar-sub">20 Exclusive Pages • $6.99 ↗</div>
+            </div>
+          </div>
+        </a>
+
+        <button type="button" class="nm-allstar-card allstar-green" onclick="switchCrewTab('pixel')">
+          <div class="allstar-media-row">
+            <img src="assets/crew_spark.png?v=3" alt="Spark the Dragon 3D Game" class="allstar-spark-thumb" loading="lazy" />
+            <div>
+              <span class="allstar-kicker">🕹️ PIXEL'S ARCADE</span>
+              <div class="allstar-title">Spark's 3D Game</div>
+              <div class="allstar-sub">Free playable 3D dragon game →</div>
+            </div>
+          </div>
+        </button>
+      </section>
 
       <!-- ================================================================
            CONCEPT 2: BOOKSY × INKY OFFICIAL COLORING BOOK SPOTLIGHT CARD
@@ -1988,6 +2057,57 @@
     </div>
   </div>
 
+  <!-- ====================================================================
+       MOBILE LIQUID-GLASS BOTTOM DOCK + 7-GREMLIN QUICK SWITCHER SHEET
+       ==================================================================== -->
+  <div id="mobileCrewSheet" class="nm-mobile-crew-sheet" aria-hidden="true">
+    <div class="nm-crew-sheet-backdrop" onclick="toggleMobileCrewSheet(false)"></div>
+    <div class="nm-crew-sheet-card">
+      <div class="nm-crew-sheet-handle"></div>
+      <div class="nm-crew-sheet-head">
+        <span>👾 JUMP TO ANY MISFIT CREW ROOM</span>
+        <button type="button" class="nm-crew-sheet-close" onclick="toggleMobileCrewSheet(false)">✕</button>
+      </div>
+      <div class="nm-crew-sheet-grid">
+        <button type="button" class="nm-sheet-crew-btn" data-crew="glitch" onclick="pickMobileCrew('glitch')"><img src="assets/avatar_glitch.png?v=3" alt="Glitch" /><strong>Glitch</strong><span>Spinning Wheel Hub</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="fokal" onclick="pickMobileCrew('fokal')"><img src="assets/avatar_fokal.png?v=3" alt="Fokal" /><strong>Fokal</strong><span>Sensory &amp; Clickers</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="crit" onclick="pickMobileCrew('crit')"><img src="assets/avatar_crit.png?v=3" alt="Crit" /><strong>Crit &amp; Spark</strong><span>146 Dragons</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="justus" onclick="pickMobileCrew('justus')"><img src="assets/avatar_justus.png?v=3" alt="Justus" /><strong>Justus</strong><span>Dinos &amp; Beasts</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="booksy" onclick="pickMobileCrew('booksy')"><img src="assets/avatar_booksy.png?v=3" alt="Booksy" /><strong>Booksy</strong><span>BookTok &amp; Book</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="inky" onclick="pickMobileCrew('inky')"><img src="assets/avatar_inky.png?v=3" alt="Inky" /><strong>Inky</strong><span>Custom Studio</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="pixel" onclick="pickMobileCrew('pixel')"><img src="assets/avatar_pixel.png?v=3" alt="Pixel" /><strong>Pixel</strong><span>Spark 3D Game</span></button>
+        <button type="button" class="nm-sheet-crew-btn" data-crew="markets" onclick="pickMobileCrew('markets')"><img src="assets/icon.png" alt="Markets" style="background:#000;" /><strong>Markets &amp; All</strong><span>All 526 + Booths</span></button>
+      </div>
+      <div class="nm-crew-sheet-socials">
+        <a href="https://www.youtube.com/@NerdyMisfits" target="_blank" rel="noopener noreferrer" style="border-color:#ff00a8;color:#ff66cc;">▶ YouTube @NerdyMisfits</a>
+        <a href="https://www.tiktok.com/@nerdymisfits" target="_blank" rel="noopener noreferrer" style="border-color:#00e5ff;color:#00e5ff;">♪ TikTok @nerdymisfits</a>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nm-mobile-dock" id="nmMobileDock" aria-label="Mobile Navigation">
+    <button type="button" class="nm-dock-btn active" data-dock="glitch" onclick="switchCrewTab('glitch')">
+      <span class="nm-dock-ico">🎡</span>
+      <span class="nm-dock-lbl">Wheel</span>
+    </button>
+    <button type="button" class="nm-dock-btn" data-dock="crew" onclick="toggleMobileCrewSheet()">
+      <span class="nm-dock-ico">👾</span>
+      <span class="nm-dock-lbl">7 Crew</span>
+    </button>
+    <button type="button" class="nm-dock-btn nm-dock-custom" data-dock="inky" onclick="switchCrewTab('inky')">
+      <span class="nm-dock-ico">🎨</span>
+      <span class="nm-dock-lbl">Custom</span>
+    </button>
+    <button type="button" class="nm-dock-btn" data-dock="markets" onclick="switchCrewTab('markets')">
+      <span class="nm-dock-ico">📍</span>
+      <span class="nm-dock-lbl">526 &amp; Booths</span>
+    </button>
+    <button type="button" class="nm-dock-btn" data-dock="stash" onclick="document.getElementById('openCartBtn').click()">
+      <span class="nm-dock-ico">🎒<em id="dockCartBadge" class="nm-dock-badge" style="display:none;">0</em></span>
+      <span class="nm-dock-lbl">Stash</span>
+    </button>
+  </nav>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- ====================================================================
@@ -1995,9 +2115,9 @@
        ==================================================================== -->
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
-  <script src="catalog-data.js?v=20261205f"></script>
-  <script src="filament-inventory-data.js?v=20261205f"></script>
-  <script src="app.js?v=20261205f"></script>
+  <script src="catalog-data.js?v=20261208a"></script>
+  <script src="filament-inventory-data.js?v=20261208a"></script>
+  <script src="app.js?v=20261208a"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
