@@ -4276,3 +4276,126 @@ html, body {
     border-width: 2.5px;
   }
 }
+
+
+/* ==========================================================================
+   19. MOBILE TOP "WHERE WE'LL BE NEXT" MAPS BANNER + HOME BUTTON
+   ========================================================================== */
+.btn-mobile-home,
+.mobile-next-dest-bar {
+  display: none;
+}
+
+@keyframes mndPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.65; }
+}
+
+@media (max-width: 768px) {
+  .btn-mobile-home {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 99px;
+    background: rgba(57, 255, 20, 0.14);
+    border: 1.5px solid rgba(57, 255, 20, 0.65);
+    color: var(--neon-green);
+    font-family: var(--font-display);
+    font-size: 0.74rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn-mobile-search-toggle,
+  .btn-cake-pill,
+  .stash-cart-btn {
+    height: 34px !important;
+  }
+
+  .btn-mobile-search-toggle {
+    width: 34px;
+    font-size: 0.88rem;
+  }
+
+  .header-right-actions {
+    gap: 5px;
+  }
+
+  .mobile-next-dest-bar {
+    display: block;
+    background: linear-gradient(90deg, rgba(57, 255, 20, 0.12), rgba(255, 0, 168, 0.14), rgba(0, 229, 255, 0.12));
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 5px 0 6px;
+  }
+
+  .mobile-next-dest-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-decoration: none;
+    color: #f8fafc;
+    min-width: 0;
+  }
+
+  .mnd-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mnd-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--neon-green);
+    box-shadow: 0 0 8px var(--neon-green);
+    flex-shrink: 0;
+    animation: mndPulse 2s ease-in-out infinite;
+  }
+
+  .mnd-text-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+  }
+
+  .mnd-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--neon-green);
+    text-transform: uppercase;
+  }
+
+  .mnd-venue {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mnd-map-pill {
+    flex-shrink: 0;
+    background: var(--neon-pink);
+    color: #ffffff;
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 900;
+    padding: 4px 10px;
+    border-radius: 99px;
+    box-shadow: 0 0 12px rgba(255, 0, 168, 0.45);
+    white-space: nowrap;
+  }
+}

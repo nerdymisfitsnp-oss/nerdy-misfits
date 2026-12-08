@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@600;700;800&family=Metal+Mania&family=Outfit:wght@600;700;800;900&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Righteous&family=Rubik+Glitch&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261208b" />
+  <link rel="stylesheet" href="styles.css?v=20261208c" />
 </head>
 <body>
 
@@ -45,6 +45,9 @@
 
       <!-- Pickup Pill, Social Links, Cake? Button & Stash Cart -->
       <div class="header-right-actions">
+        <button type="button" id="mobileHomeBtn" class="btn-mobile-home" onclick="switchCrewTab('glitch')" aria-label="Go to Home" title="Back to Home">
+          <span>🏠 Home</span>
+        </button>
         <button type="button" id="mobileSearchToggleBtn" class="btn-mobile-search-toggle" onclick="toggleMobileSearchBar()" aria-label="Search 526 creations" title="Search 526 creations">
           <span>🔍</span>
         </button>
@@ -62,6 +65,29 @@
           <span>🎒 <span class="stash-label-txt">My Stash</span></span>
           <span id="cartCountBadge" class="stash-count">0</span>
         </button>
+      </div>
+    </div>
+
+    <!-- Mobile Top "Where We'll Be Next" Live Google Maps Banner -->
+    <div class="mobile-next-dest-bar" id="mobileNextDestBar">
+      <div class="container">
+        <a
+          id="mobileNextLocationLink"
+          href="https://maps.google.com/?q=6400+W.+Price+Blvd,+North+Port,+FL+34291"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mobile-next-dest-link"
+          onclick="if(window.trackAnalyticsEvent)window.trackAnalyticsEvent('next_location_map_click','mobile_header',this.getAttribute('data-venue')||'Next Market')"
+        >
+          <span class="mnd-left">
+            <span class="mnd-dot" aria-hidden="true"></span>
+            <span class="mnd-text-wrap">
+              <span class="mnd-kicker" id="mobileNextKicker">WHERE WE'LL BE NEXT</span>
+              <span class="mnd-venue" id="mobileNextVenue">Loading next SWFL market...</span>
+            </span>
+          </span>
+          <span class="mnd-map-pill">📍 Maps ↗</span>
+        </a>
       </div>
     </div>
 
@@ -2057,8 +2083,8 @@
 
   <nav class="nm-mobile-dock" id="nmMobileDock" aria-label="Mobile Navigation">
     <button type="button" class="nm-dock-btn active" data-dock="glitch" onclick="switchCrewTab('glitch')">
-      <span class="nm-dock-ico">🎡</span>
-      <span class="nm-dock-lbl">Wheel</span>
+      <span class="nm-dock-ico">🏠</span>
+      <span class="nm-dock-lbl">Home</span>
     </button>
     <button type="button" class="nm-dock-btn" data-dock="crew" onclick="toggleMobileCrewSheet()">
       <span class="nm-dock-ico">👾</span>
@@ -2085,9 +2111,9 @@
        ==================================================================== -->
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
-  <script src="catalog-data.js?v=20261208b"></script>
-  <script src="filament-inventory-data.js?v=20261208b"></script>
-  <script src="app.js?v=20261208b"></script>
+  <script src="catalog-data.js?v=20261208c"></script>
+  <script src="filament-inventory-data.js?v=20261208c"></script>
+  <script src="app.js?v=20261208c"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>

@@ -4446,16 +4446,34 @@
     if (homeRangeEl) homeRangeEl.textContent = formatDateRangeBanner(homeSlice);
     if (homeGridEl) homeGridEl.innerHTML = renderScheduleCardsHtml(homeSlice, todayIso);
 
-    // 1b. Update All-Star Showcase "Next SWFL Booth" card with live next upcoming event
+    // 1b. Update All-Star Showcase "Next SWFL Booth" card + Mobile Top "Where We'll Be Next" Maps Banner
     const nextEv = allUpcoming[0];
     const asTitle = document.getElementById('allstarNextMarketTitle');
     const asSub = document.getElementById('allstarNextMarketSub');
     if (nextEv && asTitle && asSub) {
-      asTitle.textContent = nextEv.displayTitle || 'SWFL Weekend Market';
+      asTitle.textContent = nextEv.displayTitle || nextEv.title || 'SWFL Weekend Market';
       const dateStr = nextEv.dayLabel || nextEv.date || '';
       const timeStr = nextEv.timeLabel || '';
       const cityStr = nextEv.cityShort || nextEv.city || 'SWFL';
       asSub.textContent = `${dateStr} • ${timeStr} • ${cityStr}`;
+    }
+
+    const mobLink = document.getElementById('mobileNextLocationLink');
+    const mobKicker = document.getElementById('mobileNextKicker');
+    const mobVenue = document.getElementById('mobileNextVenue');
+    if (nextEv && mobLink && mobVenue) {
+      const venueName = nextEv.displayTitle || nextEv.title || 'SWFL Market';
+      const dayStr = nextEv.dayLabel || nextEv.date || '';
+      const timeStr = nextEv.timeLabel || '';
+      const mapHref =
+        nextEv.mapUrl ||
+        `https://maps.google.com/?q=${encodeURIComponent(nextEv.address || venueName + ', North Port, FL')}`;
+      mobLink.href = mapHref;
+      mobLink.setAttribute('data-venue', venueName);
+      if (mobKicker) {
+        mobKicker.textContent = nextEv.date === todayIso ? "WHERE WE'RE AT TODAY!" : "WHERE WE'LL BE NEXT";
+      }
+      mobVenue.textContent = `${venueName} • ${dayStr}${timeStr ? ' • ' + timeStr : ''}`;
     }
 
     // 2. Update Markets & All Tab based on activeCalendarWindow ('week' = 6, 'month' = 18, 'all' = 48)
