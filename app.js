@@ -217,12 +217,23 @@
     pixel: '#c042ff'
   };
 
+  // ========================================================================
+  // WHEEL 01: 3D PERSPECTIVE ORBITAL CAROUSEL ENGINE (60FPS + DRAG / SWIPE!)
+  // ========================================================================
+  const STEP_RAD = (Math.PI * 2) / ORBIT_CREW_ORDER.length;
+  // Start with CRIT & SPARK (index 2) cleanly front-center (angle = PI/2)
+  let carouselAngle = Math.PI / 2 - 2 * STEP_RAD;
+  let carouselTargetAngle = null;
+  let carouselDragging = false;
+  let carouselDragMoved = false;
+  let carouselLastX = 0;
+  let carouselLastFrame = 0;
+
   window.previewCrewMember = function (crewKey, fromHover) {
     if (fromHover) isDialManualHover = true;
     const profile = CREW_PROFILES[crewKey];
     if (!profile) return;
 
-    // Always highlight and slightly enlarge the active character's coin on the turntable
     document.querySelectorAll('.orbit-gremlin-node[data-crew]').forEach((node) => {
       node.classList.toggle('active-coin', node.getAttribute('data-crew') === crewKey);
     });
@@ -262,11 +273,34 @@
 
   window.releaseDialHover = function () {
     isDialManualHover = false;
-    if (!isOrbitPaused) updateRightmostTurntableCoin();
+  };
+
+  function rotateCarouselToIndex(targetIdx) {
+    const desired = Math.PI / 2 - targetIdx * STEP_RAD;
+    // Pick shortest angular path from current carouselAngle
+    let diff = desired - carouselAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    carouselTargetAngle = carouselAngle + diff;
+  }
+
+  window.handleCarouselNodeClick = function (crewKey) {
+    if (carouselDragMoved) return;
+    const idx = ORBIT_CREW_ORDER.indexOf(crewKey);
+    if (idx === -1) return;
+    // If already spotlighted front-center, enter their shop tab! Otherwise spin them cleanly to the front!
+    if (lastPreviewedCrew === crewKey) {
+      window.switchCrewTab(crewKey);
+    } else {
+      window.toggleOrbitSpin(true);
+      rotateCarouselToIndex(idx);
+      window.previewCrewMember(crewKey, false);
+    }
   };
 
   window.toggleOrbitSpin = function (forcePaused) {
     isOrbitPaused = typeof forcePaused === 'boolean' ? forcePaused : !isOrbitPaused;
+    if (!isOrbitPaused) carouselTargetAngle = null;
     const stage = document.getElementById('logoCircleStage');
     if (stage) stage.classList.toggle('orbit-paused', isOrbitPaused);
     const btn = document.getElementById('orbitSpinToggleBtn');
@@ -274,16 +308,24 @@
   };
 
   window.stepOrbitCrew = function (delta) {
-    const curIdx = Math.max(0, ORBIT_CREW_ORDER.indexOf(lastPreviewedCrew || 'glitch'));
+    const curIdx = Math.max(0, ORBIT_CREW_ORDER.indexOf(lastPreviewedCrew || 'crit'));
     const nextIdx = (curIdx + delta + ORBIT_CREW_ORDER.length) % ORBIT_CREW_ORDER.length;
     window.toggleOrbitSpin(true);
+    rotateCarouselToIndex(nextIdx);
     window.previewCrewMember(ORBIT_CREW_ORDER[nextIdx], false);
   };
 
   window.spinRandomCrew = function () {
     const pool = ORBIT_CREW_ORDER.filter((k) => k !== lastPreviewedCrew);
     const pick = pool[Math.floor(Math.random() * pool.length)] || 'crit';
+    const idx = ORBIT_CREW_ORDER.indexOf(pick);
     window.toggleOrbitSpin(true);
+    // Add one dramatic extra full revolution for fun spin energy!
+    const desired = Math.PI / 2 - idx * STEP_RAD;
+    let diff = desired - carouselAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    carouselTargetAngle = carouselAngle + diff + Math.PI * 2;
     window.previewCrewMember(pick, false);
     if (typeof showToast === 'function') {
       const p = CREW_PROFILES[pick];
@@ -315,37 +357,110 @@
     window.switchCrewTab(tabKey);
   };
 
-  function updateRightmostTurntableCoin() {
-    if (isDialManualHover || isOrbitPaused) return;
-    const glitchView = document.getElementById('view-glitch');
-    if (!glitchView || !glitchView.classList.contains('active')) return;
-
+  function layout3DCarouselNodes() {
     const nodes = document.querySelectorAll('#orbitRotatingDial .orbit-gremlin-node[data-crew]');
     if (!nodes.length) return;
 
-    // On Mobile, spotlight the BOTTOM-MOST coin (closest to the Spotlight Card below the wheel).
-    // On Desktop PC, spotlight the RIGHTMOST coin (closest to the Spotlight Card on the right).
-    const isMobileViewport = window.innerWidth <= 768;
-    let bestKey = null;
-    let bestScore = -Infinity;
+    let frontKey = null;
+    let maxSin = -Infinity;
 
     nodes.forEach((node) => {
-      const rect = node.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) return;
-      const score = isMobileViewport ? (rect.top + rect.height * 0.5) : (rect.left + rect.width * 0.5);
-      if (score > bestScore) {
-        bestScore = score;
-        bestKey = node.getAttribute('data-crew');
+      const crewKey = node.getAttribute('data-crew');
+      const idx = ORBIT_CREW_ORDER.indexOf(crewKey);
+      if (idx === -1) return;
+
+      const ang = carouselAngle + idx * STEP_RAD;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang); // -1 = far back, +1 = dead front-center
+      const depth = (sinA + 1) * 0.5; // 0.0 -> 1.0
+
+      const xPct = 50 + 40.5 * cosA;
+      const yPct = 55 + 26.5 * sinA;
+      const scale = 0.58 + depth * 0.56; // 0.58x back -> 1.14x foreground!
+      const opacity = 0.48 + depth * 0.52;
+      const zIdx = Math.round(6 + depth * 34); // Center Smiley sits at z-index 22 -> real 3D front/back occlusion!
+
+      node.style.left = `${xPct.toFixed(2)}%`;
+      node.style.top = `${yPct.toFixed(2)}%`;
+      node.style.transform = `translate3d(-50%, -50%, 0) scale(${scale.toFixed(3)})`;
+      node.style.opacity = opacity.toFixed(3);
+      node.style.zIndex = String(zIdx);
+
+      if (sinA > maxSin) {
+        maxSin = sinA;
+        frontKey = crewKey;
       }
     });
 
-    if (bestKey) {
-      window.previewCrewMember(bestKey, false);
+    if (frontKey && carouselTargetAngle === null) {
+      window.previewCrewMember(frontKey, false);
     }
   }
 
-  setInterval(updateRightmostTurntableCoin, 150);
-  setTimeout(updateRightmostTurntableCoin, 50);
+  function updateRightmostTurntableCoin() {
+    layout3DCarouselNodes();
+  }
+
+  function tick3DCarousel(now) {
+    const dt = carouselLastFrame ? Math.min(0.05, (now - carouselLastFrame) / 1000) : 0.016;
+    carouselLastFrame = now;
+
+    const glitchView = document.getElementById('view-glitch');
+    const isVisible = glitchView && glitchView.classList.contains('active');
+
+    if (isVisible) {
+      if (carouselTargetAngle !== null) {
+        const diff = carouselTargetAngle - carouselAngle;
+        if (Math.abs(diff) < 0.004) {
+          carouselAngle = carouselTargetAngle;
+          carouselTargetAngle = null;
+        } else {
+          carouselAngle += diff * Math.min(1, dt * 8.5);
+        }
+        layout3DCarouselNodes();
+      } else if (!isOrbitPaused && !isDialManualHover && !carouselDragging) {
+        carouselAngle += dt * 0.26;
+        layout3DCarouselNodes();
+      }
+    }
+    requestAnimationFrame(tick3DCarousel);
+  }
+
+  // Bind touch-swipe & mouse-drag spinning directly onto the 3D Carousel stage
+  (function init3DCarouselPointerEvents() {
+    const stage = document.getElementById('logoCircleStage');
+    if (!stage) return;
+
+    stage.addEventListener('mouseenter', () => { isDialManualHover = true; });
+    stage.addEventListener('mouseleave', () => { isDialManualHover = false; carouselDragging = false; });
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.center-logo-hub')) return;
+      carouselDragging = true;
+      carouselDragMoved = false;
+      carouselTargetAngle = null;
+      carouselLastX = e.clientX;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!carouselDragging) return;
+      const dx = e.clientX - carouselLastX;
+      if (Math.abs(dx) > 4) carouselDragMoved = true;
+      carouselLastX = e.clientX;
+      // Dragging right spins front items right (counter-clockwise in math coords)
+      carouselAngle -= dx * 0.0085;
+      layout3DCarouselNodes();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!carouselDragging) return;
+      carouselDragging = false;
+      setTimeout(() => { carouselDragMoved = false; }, 50);
+    });
+  })();
+
+  layout3DCarouselNodes();
+  requestAnimationFrame(tick3DCarousel);
 
   let activeGremlinKey = 'fokal';
   let activeGremlinSubCat = 'all';

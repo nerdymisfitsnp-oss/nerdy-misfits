@@ -4143,3 +4143,136 @@ html, body {
     background: rgba(255, 255, 255, 0.04);
   }
 }
+
+
+/* ==========================================================================
+   18. WHEEL 01 — 3D PERSPECTIVE ORBITAL CAROUSEL (PC & MOBILE)
+   ========================================================================== */
+.logo-circle-stage.carousel-3d-stage {
+  max-width: 560px;
+  aspect-ratio: 520 / 390;
+  border: none !important;
+  border-radius: 28px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  contain: none;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.logo-circle-stage.carousel-3d-stage:active {
+  cursor: grabbing;
+}
+
+.carousel-3d-stage .orbit-aura-backdrop {
+  inset: 6% 4%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 56%, color-mix(in srgb, var(--active-crew-color) 32%, transparent) 0%, rgba(16, 20, 36, 0.55) 48%, transparent 72%);
+  filter: blur(18px);
+}
+
+/* Tilted 3D Holographic Floor Ellipse */
+.carousel-3d-floor-ring {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 88%;
+  height: 52%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--active-crew-color) 75%, #39ff14);
+  background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--active-crew-color) 18%, transparent), rgba(10, 14, 26, 0.72) 68%, rgba(8, 10, 18, 0.25) 100%);
+  box-shadow:
+    0 0 38px color-mix(in srgb, var(--active-crew-color) 28%, transparent),
+    inset 0 0 32px rgba(255, 0, 168, 0.22);
+  pointer-events: none;
+  z-index: 2;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease, background 0.4s ease;
+}
+
+.carousel-3d-inner-ring {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 64%;
+  height: 36%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px dashed rgba(0, 229, 255, 0.55);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Floating Center Smiley Medallion hovering cleanly at z-index 22 (behind front Gremlins, in front of back Gremlins!) */
+.carousel-3d-stage .center-logo-hub {
+  top: 46%;
+  left: 50%;
+  width: 118px;
+  height: 118px;
+  aspect-ratio: 1 / 1;
+  z-index: 22;
+  border-width: 3px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.7),
+    0 0 30px color-mix(in srgb, var(--active-crew-color) 55%, transparent),
+    0 0 0 4px rgba(255, 0, 168, 0.85);
+}
+
+/* Disable legacy 2D CSS keyframe spin AND prevent stacking-context trapping so every Gremlin cleanly sits ABOVE the floor ring! */
+.carousel-3d-stage .orbit-rotating-dial.carousel-3d-track {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto !important;
+  backface-visibility: visible !important;
+  z-index: auto !important;
+}
+
+.carousel-3d-stage .orbit-gremlin-node {
+  animation: none !important;
+  width: 112px;
+  transition: filter 0.25s ease;
+}
+
+.carousel-3d-stage .orbit-avatar-ring {
+  width: 82px;
+  height: 82px;
+  border-width: 3px;
+  background: #0b0e18;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.65);
+}
+
+/* Disable CSS scale bump on active-coin since 3D depth engine already scales foreground up smoothly */
+.carousel-3d-stage .orbit-gremlin-node:hover .orbit-avatar-ring,
+.carousel-3d-stage .orbit-gremlin-node.active-coin .orbit-avatar-ring {
+  transform: scale(1.06);
+}
+
+.carousel-3d-stage .orbit-gremlin-node.active-coin .orbit-name-badge {
+  transform: scale(1.05);
+}
+
+@media (max-width: 768px) {
+  .logo-circle-stage.carousel-3d-stage {
+    max-width: 100%;
+    aspect-ratio: 360 / 260;
+  }
+
+  .carousel-3d-stage .center-logo-hub {
+    top: 45%;
+    width: 82px;
+    height: 82px;
+    padding: 6px;
+  }
+
+  .carousel-3d-stage .orbit-gremlin-node {
+    width: 86px;
+  }
+
+  .carousel-3d-stage .orbit-avatar-ring {
+    width: 62px;
+    height: 62px;
+    border-width: 2.5px;
+  }
+}

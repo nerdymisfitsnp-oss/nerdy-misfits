@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@600;700;800&family=Metal+Mania&family=Outfit:wght@600;700;800;900&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Righteous&family=Rubik+Glitch&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261208a" />
+  <link rel="stylesheet" href="styles.css?v=20261208b" />
 </head>
 <body>
 
@@ -153,109 +153,79 @@
   <main id="view-glitch" class="tab-view-panel active">
     <div class="container">
 
-      <!-- HERO: UPGRADED HOLOGRAPHIC LIQUID-GLASS SPINNING CREW WHEEL + SPOTLIGHT -->
+      <!-- HERO: WHEEL 01 — 3D PERSPECTIVE ORBITAL CAROUSEL + LIQUID-GLASS SPOTLIGHT -->
       <div class="hub-hero-grid">
-        <!-- Left: Upgraded Next-Gen Holographic Spinning Crew Wheel -->
+        <!-- Left: Interactive 3D Perspective Orbital Carousel (Swipe / Drag / Tap / Auto-Spin!) -->
         <div class="orbit-wheel-column">
-          <div class="logo-circle-stage" id="logoCircleStage">
+          <div class="logo-circle-stage carousel-3d-stage" id="logoCircleStage" aria-label="3D Interactive Crew Carousel">
             <div class="orbit-aura-backdrop" id="orbitAuraBackdrop" aria-hidden="true"></div>
-            <div class="orbit-holo-ring-outer" aria-hidden="true"></div>
-            <div class="orbit-holo-ring-inner" aria-hidden="true"></div>
-            <div class="orbit-dashed-ring"></div>
-            <div class="orbit-spotlight-notch" aria-hidden="true"></div>
+            <div class="carousel-3d-floor-ring" aria-hidden="true"></div>
+            <div class="carousel-3d-inner-ring" aria-hidden="true"></div>
 
-            <!-- Center Stationary Smiley Medallion -->
+            <!-- Floating Center Stationary Smiley Medallion (Back Gremlins orbit behind, Front Gremlins orbit in front!) -->
             <div class="center-logo-hub" onclick="switchCrewTab('markets')" title="Click to browse all 526 creations">
               <img src="assets/smiley_hub.png?v=3" alt="Nerdy Misfits Smiley" />
               <span class="center-hub-pill">526 PRINTS</span>
             </div>
 
-            <!-- Slowly Rotating Dial Ring Containing All 7 Crew Members -->
-            <div class="orbit-rotating-dial" id="orbitRotatingDial">
-            <!-- Pos 1: GLITCH -->
-            <div class="orbit-gremlin-node glitch-node orbit-pos-1"
-                 data-crew="glitch"
-                 onmouseenter="previewCrewMember('glitch', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('glitch')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_glitch.png?v=3" alt="Glitch" />
+            <!-- 3D Perspective Orbiting Crew Layer -->
+            <div class="orbit-rotating-dial carousel-3d-track" id="orbitRotatingDial">
+              <!-- Pos 1: GLITCH -->
+              <div class="orbit-gremlin-node glitch-node" data-crew="glitch" onclick="handleCarouselNodeClick('glitch')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_glitch.png?v=3" alt="Glitch" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">GLITCH</span>
               </div>
-              <span class="orbit-name-badge">GLITCH</span>
-            </div>
 
-            <!-- Pos 2: FOKAL (Sensory Fidgets & Clickers) -->
-            <div class="orbit-gremlin-node fokal-node orbit-pos-2"
-                 data-crew="fokal"
-                 onmouseenter="previewCrewMember('fokal', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('fokal')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_fokal.png?v=3" alt="Fokal" />
+              <!-- Pos 2: FOKAL -->
+              <div class="orbit-gremlin-node fokal-node" data-crew="fokal" onclick="handleCarouselNodeClick('fokal')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_fokal.png?v=3" alt="Fokal" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">FOKAL</span>
               </div>
-              <span class="orbit-name-badge">FOKAL</span>
-            </div>
 
-            <!-- Pos 3: CRIT & SPARK -->
-            <div class="orbit-gremlin-node crit-node orbit-pos-3 active-coin"
-                 data-crew="crit"
-                 onmouseenter="previewCrewMember('crit', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('crit')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_crit.png?v=3" alt="Crit &amp; Spark" />
+              <!-- Pos 3: CRIT & SPARK -->
+              <div class="orbit-gremlin-node crit-node active-coin" data-crew="crit" onclick="handleCarouselNodeClick('crit')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_crit.png?v=3" alt="Crit &amp; Spark" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">CRIT &amp; SPARK</span>
               </div>
-              <span class="orbit-name-badge">CRIT &amp; SPARK</span>
-            </div>
 
-            <!-- Pos 4: JUSTUS -->
-            <div class="orbit-gremlin-node justus-node orbit-pos-4"
-                 data-crew="justus"
-                 onmouseenter="previewCrewMember('justus', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('justus')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_justus.png?v=3" alt="Justus" />
+              <!-- Pos 4: JUSTUS -->
+              <div class="orbit-gremlin-node justus-node" data-crew="justus" onclick="handleCarouselNodeClick('justus')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_justus.png?v=3" alt="Justus" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">JUSTUS</span>
               </div>
-              <span class="orbit-name-badge">JUSTUS</span>
-            </div>
 
-            <!-- Pos 5: BOOKSY -->
-            <div class="orbit-gremlin-node booksy-node orbit-pos-5"
-                 data-crew="booksy"
-                 onmouseenter="previewCrewMember('booksy', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('booksy')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_booksy.png?v=3" alt="Booksy" />
+              <!-- Pos 5: BOOKSY -->
+              <div class="orbit-gremlin-node booksy-node" data-crew="booksy" onclick="handleCarouselNodeClick('booksy')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_booksy.png?v=3" alt="Booksy" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">BOOKSY</span>
               </div>
-              <span class="orbit-name-badge">BOOKSY</span>
-            </div>
 
-            <!-- Pos 6: INKY -->
-            <div class="orbit-gremlin-node inky-node orbit-pos-6"
-                 data-crew="inky"
-                 onmouseenter="previewCrewMember('inky', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('inky')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_inky.png?v=3" alt="Inky" />
+              <!-- Pos 6: INKY -->
+              <div class="orbit-gremlin-node inky-node" data-crew="inky" onclick="handleCarouselNodeClick('inky')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_inky.png?v=3" alt="Inky" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">INKY</span>
               </div>
-              <span class="orbit-name-badge">INKY</span>
-            </div>
 
-            <!-- Pos 7: PIXEL -->
-            <div class="orbit-gremlin-node pixel-node orbit-pos-7"
-                 data-crew="pixel"
-                 onmouseenter="previewCrewMember('pixel', true)"
-                 onmouseleave="releaseDialHover()"
-                 onclick="switchCrewTab('pixel')">
-              <div class="orbit-avatar-ring">
-                <img src="assets/avatar_pixel.png?v=3" alt="Pixel" />
+              <!-- Pos 7: PIXEL -->
+              <div class="orbit-gremlin-node pixel-node" data-crew="pixel" onclick="handleCarouselNodeClick('pixel')">
+                <div class="orbit-avatar-ring">
+                  <img src="assets/avatar_pixel.png?v=3" alt="Pixel" draggable="false" />
+                </div>
+                <span class="orbit-name-badge">PIXEL</span>
               </div>
-              <span class="orbit-name-badge">PIXEL</span>
             </div>
-          </div>
           </div>
 
           <!-- Tactile Spinning Wheel Controls (PC + Thumb-Friendly Mobile!) -->
@@ -270,7 +240,7 @@
         <!-- Right: Interactive Gremlin Spotlight Card (Updates when hovering the dial!) -->
         <div class="crew-spotlight-card" id="hubSpotlightCard">
           <div class="spotlight-eyebrow">
-            <span>✨ LIVE SPINNING CREW WHEEL • TAP ANY MISFIT OR USE CONTROLS</span>
+            <span>✨ 3D ORBITAL CREW CAROUSEL • DRAG, SWIPE OR TAP ANY MISFIT</span>
           </div>
 
           <div class="spotlight-flex">
@@ -2115,9 +2085,9 @@
        ==================================================================== -->
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
-  <script src="catalog-data.js?v=20261208a"></script>
-  <script src="filament-inventory-data.js?v=20261208a"></script>
-  <script src="app.js?v=20261208a"></script>
+  <script src="catalog-data.js?v=20261208b"></script>
+  <script src="filament-inventory-data.js?v=20261208b"></script>
+  <script src="app.js?v=20261208b"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
