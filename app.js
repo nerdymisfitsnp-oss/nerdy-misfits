@@ -376,14 +376,15 @@
 
       const xPct = 50 + 40.5 * cosA;
       const yPct = 55 + 26.5 * sinA;
-      const scale = 0.58 + depth * 0.56; // 0.58x back -> 1.14x foreground!
-      const opacity = 0.48 + depth * 0.52;
+      const scale = 0.60 + depth * 0.54; // 0.60x back -> 1.14x foreground!
+      const brightness = 0.74 + depth * 0.26; // Solid opaque avatars (no ring bleed-through!) with 3D lighting depth
       const zIdx = Math.round(6 + depth * 34); // Center Smiley sits at z-index 22 -> real 3D front/back occlusion!
 
       node.style.left = `${xPct.toFixed(2)}%`;
       node.style.top = `${yPct.toFixed(2)}%`;
       node.style.transform = `translate3d(-50%, -50%, 0) scale(${scale.toFixed(3)})`;
-      node.style.opacity = opacity.toFixed(3);
+      node.style.opacity = '1';
+      node.style.filter = `brightness(${brightness.toFixed(2)})`;
       node.style.zIndex = String(zIdx);
 
       if (sinA > maxSin) {
