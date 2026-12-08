@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@600;700;800&family=Metal+Mania&family=Outfit:wght@600;700;800;900&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Righteous&family=Rubik+Glitch&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261208c" />
+  <link rel="stylesheet" href="styles.css?v=20261208d" />
 </head>
 <body>
 
@@ -816,38 +816,9 @@
        ==================================================================== -->
   <section id="view-inky" class="tab-view-panel">
     <div class="container">
-      <!-- Concept 1 Dual Character Hero Header: Inky Designs It × Crit Quotes It -->
-      <div class="duo-workshop-hero">
-        <div class="duo-char-box">
-          <img src="assets/crew_inky.png?v=3" alt="Inky — The Creative Misfit" class="duo-char-sprite" />
-          <div>
-            <div style="font-family:'Permanent Marker',cursive;color:var(--neon-cyan);font-size:1.5rem;letter-spacing:0.03em;text-shadow:0 0 16px rgba(0,229,255,0.4);">
-              INKY'S DESIGN LAB
-            </div>
-            <p style="font-size:0.86rem;color:#e2e8f0;margin-top:5px;line-height:1.45;">
-              “Upload a photo or pick any model from our site, then describe your dream filament colors &amp; size!”
-            </p>
-          </div>
-        </div>
-
-        <div class="duo-vs-pill">⚡ INKY × CRIT ⚡</div>
-
-        <div class="duo-char-box crit-side">
-          <div>
-            <div style="font-family:'Cinzel Decorative',serif;color:var(--neon-volt);font-size:1.3rem;font-weight:900;text-shadow:0 0 16px rgba(204,255,0,0.4);">
-              CRIT'S QUOTE SANCTUM
-            </div>
-            <p style="font-size:0.86rem;color:#e2e8f0;margin-top:5px;line-height:1.45;">
-              “No guesswork pricing! I personally review your build specs &amp; send your exact quote by email or phone!”
-            </p>
-          </div>
-          <img src="assets/crew_crit.png?v=3" alt="Crit — The Quote Master" class="duo-char-sprite" />
-        </div>
-      </div>
-
       <!-- ==================================================================
-           4-STEP MOBILE-FIRST CUSTOM PRINT WIZARD (CONCEPT 21 LIVE STUDIO)
-           Step 1: Idea & Photo -> Step 2: 4 Live Colors -> Step 3: Size & Scale -> Step 4: Est. Price & Info
+           4-STEP CUSTOM 3D PRINT STUDIO (FOCUSED STEP-BY-STEP FLOW ONLY)
+           Step 1: Idea & Photo -> Step 2: 1-4 Live Colors -> Step 3: Size -> Step 4: Est. Price & Info
            ================================================================== -->
       <div class="inky-wizard-shell" id="inkyWizardShell">
         <!-- 4-Step Interactive Progress Header -->
@@ -899,6 +870,16 @@
               <span style="font-family:var(--font-mono);font-size:0.72rem;font-weight:800;color:#6ee7b7;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.4);padding:5px 12px;border-radius:999px;">
                 STEP 1 OF 4
               </span>
+            </div>
+
+            <div class="inky-step-guide-box guide-cyan">
+              <div class="inky-step-guide-title">📋 What to do in Step 1:</div>
+              <ol class="inky-step-guide-list">
+                <li><strong>Tap a category</strong> below that best fits what you want printed.</li>
+                <li><strong>Describe your idea</strong> in the box (or type the name of any item from our shop / paste a link).</li>
+                <li><strong>Optional:</strong> Tap <em>+ Choose Photo</em> to attach a screenshot, sketch, or reference picture.</li>
+                <li>Once you add a description or photo, tap <strong>Next: Step 2 — Pick Colors →</strong> below.</li>
+              </ol>
             </div>
 
             <div id="studioTypeGrid" class="studio-choices">
@@ -1011,6 +992,16 @@
               </span>
             </div>
 
+            <div class="inky-step-guide-box guide-green">
+              <div class="inky-step-guide-title">📋 What to do in Step 2:</div>
+              <ol class="inky-step-guide-list">
+                <li><strong>Browse or search</strong> our 165 real in-stock filament colors below (use the filter tabs like Silk, Glow, or Rainbow).</li>
+                <li><strong>Tap any color card</strong> to see a zoomable photo of how it prints, then tap <strong>+ Add to Color 1</strong> (pick <strong>1 to 4 colors</strong> — all 4 colors are <strong>included at $0 extra</strong>!).</li>
+                <li><strong>Optional:</strong> Add a quick note on where you want each color (e.g. <em>"Color 1 body, Color 2 eyes"</em>).</li>
+                <li>Once at least 1 color is picked, tap <strong>Next: Step 3 — Size &amp; Scale →</strong> below.</li>
+              </ol>
+            </div>
+
             <!-- TOP 4-COLOR LIQUID GLASS SLOT DOCK -->
             <div class="c21-slot-dock" id="c21SlotDock"></div>
 
@@ -1102,6 +1093,15 @@
               </span>
             </div>
 
+            <div class="inky-step-guide-box guide-volt">
+              <div class="inky-step-guide-title">📋 What to do in Step 3:</div>
+              <ol class="inky-step-guide-list">
+                <li><strong>Tap one of the 4 size cards</strong> below (Mini, Small, Medium, or Large XL) to pick how big you want your print.</li>
+                <li><strong>Optional:</strong> Type any exact inches, shelf fit, or custom name/text to engrave in the box underneath.</li>
+                <li>Tap <strong>Next: Step 4 — See Estimated Price &amp; Info →</strong> to view your live price estimate!</li>
+              </ol>
+            </div>
+
             <div id="studioScaleGrid" class="duo-scale-grid">
               <button type="button" class="duo-scale-card" data-scale="Mini / Pocket Size (2&quot;–4&quot;)" data-scale-key="mini" onclick="selectStudioScale(this)">
                 <span style="font-size:1.5rem;line-height:1;">🦎</span>
@@ -1162,6 +1162,14 @@
              STEP 4: ESTIMATED PRICE (40% MARGIN + SHIPPING) & CUSTOMER INFO
              ================================================================ -->
         <div class="inky-wiz-panel" id="inkyWizPanel4">
+          <div class="inky-step-guide-box guide-pink" style="margin-bottom:14px;">
+            <div class="inky-step-guide-title">📋 What to do in Step 4 (Final Step):</div>
+            <ol class="inky-step-guide-list">
+              <li><strong>Check your live estimate</strong> on the left — nothing is charged today (<strong>$0.00 due now</strong>, zero obligation!).</li>
+              <li><strong>Fill in your Name, Phone, and Email</strong>, then pick <strong>Free SWFL Market Pickup ($0)</strong> or <strong>US Shipping</strong> (enter your street &amp; ZIP to calculate actual estimated USPS postage • 10-day turnaround).</li>
+              <li>Tap <strong>🎲 Lock Estimate &amp; Send to Crit →</strong> — you'll get an instant email receipt, and Crit will personally confirm your exact final quote before printing!</li>
+            </ol>
+          </div>
           <div class="inky-step4-grid">
             <!-- LEFT: LIVE ESTIMATED PRICE BREAKDOWN & 4-COLOR HARMONY -->
             <div class="c21-liquid-panel" style="display:flex;flex-direction:column;justify-content:space-between;">
@@ -1324,44 +1332,6 @@
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Booksy × Inky Coloring Book Spotlight in Inky's Studio -->
-      <div class="booksy-inky-book-card" style="margin-bottom:34px;">
-        <div class="bib-char-col">
-          <img src="assets/crew_booksy.png?v=3" alt="Booksy" class="bib-char-img" />
-          <div class="bib-char-name" style="font-family:'Berkshire Swash',cursive;color:#e59eff;">Booksy</div>
-        </div>
-        <a href="https://a.co/d/06aS3bZN" target="_blank" rel="noopener" class="bib-cover-link" onclick="if(window.trackAnalyticsEvent)window.trackAnalyticsEvent('coloring_book_click','inky','Nerdy Misfits Coloring Book')">
-          <img src="assets/coloring_book_cover.jpg" alt="Nerdy Misfits Coloring Book" class="bib-cover-img" />
-        </a>
-        <div class="bib-info-col">
-          <span class="bib-eyebrow">📚🎨 BOOKSY × INKY COLLABORATION</span>
-          <h2 class="bib-title">Get 20 Exclusive Pages With Our New Coloring Book!</h2>
-          <p class="bib-desc">
-            “Cozy reading spots, magical friends, articulated dragons, enchanted forests, and gaming adventures waiting for your markers &amp; colored pencils!”
-          </p>
-          <a href="https://a.co/d/06aS3bZN" target="_blank" rel="noopener" class="bib-amz-btn" onclick="if(window.trackAnalyticsEvent)window.trackAnalyticsEvent('coloring_book_click','inky','Nerdy Misfits Coloring Book')">
-            <span>🖍️ Buy on Amazon — $6.99 ↗</span>
-          </a>
-        </div>
-        <div class="bib-char-col">
-          <img src="assets/crew_inky.png?v=3" alt="Inky" class="bib-char-img" />
-          <div class="bib-char-name" style="font-family:'Permanent Marker',cursive;color:var(--neon-cyan);">Inky</div>
-        </div>
-      </div>
-
-      <!-- Inky's HueForge Wall Art & Coasters Gallery -->
-      <div>
-        <div class="toolbar-row">
-          <div>
-            <span class="host-pill" style="background:var(--inky-blue);color:#fff;">🖼️ INKY'S GALLERY</span>
-            <h2 style="font-family:var(--font-display);font-size:1.65rem;font-weight:900;margin-top:4px;">
-              3D HueForge Wall Art, Coasters &amp; Creative Prints
-            </h2>
-          </div>
-        </div>
-        <div id="inkyArtGrid" class="product-grid"></div>
       </div>
     </div>
   </section>
@@ -2111,9 +2081,9 @@
        ==================================================================== -->
   <audio id="stillAliveAudio" src="assets/still_alive.mp3?v=2" preload="none"></audio>
 
-  <script src="catalog-data.js?v=20261208c"></script>
-  <script src="filament-inventory-data.js?v=20261208c"></script>
-  <script src="app.js?v=20261208c"></script>
+  <script src="catalog-data.js?v=20261208d"></script>
+  <script src="filament-inventory-data.js?v=20261208d"></script>
+  <script src="app.js?v=20261208d"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>

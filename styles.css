@@ -4399,3 +4399,65 @@ html, body {
     white-space: nowrap;
   }
 }
+
+
+/* ==========================================================================
+   20. FOCUSED CUSTOM PAGE STEP-BY-STEP CUSTOMER EXPLANATION GUIDES
+   ========================================================================== */
+.inky-step-guide-box {
+  background: linear-gradient(145deg, rgba(16, 23, 39, 0.9), rgba(9, 13, 24, 0.94));
+  border: 1.5px solid rgba(0, 229, 255, 0.42);
+  border-left-width: 4px;
+  border-radius: 14px;
+  padding: 12px 15px;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.inky-step-guide-box.guide-cyan  { border-color: rgba(0, 229, 255, 0.55); }
+.inky-step-guide-box.guide-green { border-color: rgba(57, 255, 20, 0.55); }
+.inky-step-guide-box.guide-volt  { border-color: rgba(204, 255, 0, 0.55); }
+.inky-step-guide-box.guide-pink  { border-color: rgba(255, 0, 168, 0.55); }
+
+.inky-step-guide-title {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 7px;
+  color: var(--neon-cyan);
+}
+
+.guide-green .inky-step-guide-title { color: var(--neon-green); }
+.guide-volt  .inky-step-guide-title { color: var(--neon-volt); }
+.guide-pink  .inky-step-guide-title { color: #ff7be2; }
+
+.inky-step-guide-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: #e2e8f0;
+}
+
+.inky-step-guide-list strong {
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .inky-step-guide-box {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  .inky-step-guide-title {
+    font-size: 0.7rem;
+  }
+  .inky-step-guide-list {
+    font-size: 0.76rem;
+    padding-left: 16px;
+  }
+}

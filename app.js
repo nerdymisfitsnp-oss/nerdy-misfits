@@ -728,7 +728,10 @@
     const inkyIds = expandCategoryIds(['Z7HUVYNTMDRYTLBOR4Q7WCMO', 'VYGYQTXWAATMIW3MSSQOKDHQ', 'MDXEYACPTNRGOIQFZWZEKWIK']);
     const inkyItems = allProducts.filter((p) => (p.categoryIds || []).some((c) => inkyIds.has(c)));
     sortProductList(inkyItems, 'featured');
-    document.getElementById('inkyArtGrid').innerHTML = inkyItems.slice(0, 16).map(renderProductCardHtml).join('');
+    const inkyArtGridEl = document.getElementById('inkyArtGrid');
+    if (inkyArtGridEl) {
+      inkyArtGridEl.innerHTML = inkyItems.slice(0, 16).map(renderProductCardHtml).join('');
+    }
 
     // 3. Populate Master Category Dropdown (Tab 6)
     const masterSelect = document.getElementById('masterCatSelect');
