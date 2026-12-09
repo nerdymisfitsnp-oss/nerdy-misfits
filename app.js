@@ -899,7 +899,8 @@
     activeSlotIdx: 0,
     selectedSlots: [null, null, null, null],
     inspectedFilamentId: null,
-    activeCategory: 'all'
+    activeCategory: 'all',
+    quoteItems: [] // Multi-item combined quote bag!
   };
 
   // Custom Print Pricing Engine (Lowered 20% before shipping):
@@ -934,7 +935,12 @@
     return Boolean(studioState.scaleConfirmed && studioState.scaleKey && CUSTOM_PRINT_40_MARGIN_RATES[studioState.scaleKey]);
   }
 
+  function isCurrentItemDraftComplete() {
+    return isStep1Complete() && isStep2Complete() && isStep3Complete();
+  }
+
   function getMaxUnlockedWizardStep() {
+    if (Array.isArray(studioState.quoteItems) && studioState.quoteItems.length > 0) return 4;
     if (!isStep1Complete()) return 1;
     if (!isStep2Complete()) return 2;
     if (!isStep3Complete()) return 3;
@@ -999,19 +1005,177 @@
     }
   }
 
-  function computeCustomPrintEstimate() {
-    const scaleKey = (studioState.scaleConfirmed && studioState.scaleKey) ? studioState.scaleKey : 'medium';
-    const tier = CUSTOM_PRINT_40_MARGIN_RATES[scaleKey] || CUSTOM_PRINT_40_MARGIN_RATES.medium;
-    const baseLow = tier.baseLow;
-    const baseHigh = tier.baseHigh;
-
-    const chosen = studioState.selectedSlots.filter(Boolean);
+  function computeSingleItemPricing(scaleKey, slotsArr) {
+    const validKey = scaleKey && CUSTOM_PRINT_40_MARGIN_RATES[scaleKey] ? scaleKey : 'medium';
+    const tier = CUSTOM_PRINT_40_MARGIN_RATES[validKey] || CUSTOM_PRINT_40_MARGIN_RATES.medium;
+    const chosen = (Array.isArray(slotsArr) ? slotsArr : []).filter(Boolean);
     const colorCount = chosen.length;
-    const extraColors = Math.max(0, colorCount - 1);
-    const amsFee = 0; // No $5 per-color fee — up to 4 colors included!
-
     const hasSpecialty = chosen.some((f) => Boolean(f.specialty));
     const specialtyFee = hasSpecialty ? SPECIALTY_FILAMENT_UPGRADE_FEE : 0;
+    const printLow = Math.round((tier.baseLow + specialtyFee) * 100) / 100;
+    const printHigh = Math.round((tier.baseHigh + specialtyFee) * 100) / 100;
+    const fmt = (v) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
+    return {
+      scaleKey: validKey,
+      tier,
+      baseLow: tier.baseLow,
+      baseHigh: tier.baseHigh,
+      colorCount,
+      hasSpecialty,
+      specialtyFee,
+      printLow,
+      printHigh,
+      rangeLabel: `${fmt(printLow)} – ${fmt(printHigh)}`
+    };
+  }
+
+  function buildCurrentCustomItemSnapshot() {
+    const pricing = computeSingleItemPricing(studioState.scaleKey, studioState.selectedSlots);
+    const selectedFilaments = studioState.selectedSlots
+      .map((f, idx) => (f ? {
+        slot: idx + 1,
+        name: f.name,
+        brand: f.brand,
+        type: f.type,
+        extrusion: f.extrusion,
+        specialty: Boolean(f.specialty),
+        image: f.image || '',
+        swatchBg: f.swatchBg || ''
+      } : null))
+      .filter(Boolean);
+    const chosenLines = selectedFilaments.map((f) => `Color ${f.slot}: ${f.name} [${f.brand} • ${f.type} • ${f.extrusion}]`);
+    const colorSummary = chosenLines.length
+      ? `${chosenLines.join(' | ')}${studioState.customColors ? ` (Placement: ${studioState.customColors})` : ''}`
+      : (studioState.customColors || studioState.color);
+    const primaryFil = selectedFilaments[0] || null;
+    const quoteImg = studioState.photoDataUrl
+      || (primaryFil && primaryFil.image ? `https://www.nerdymisfits.com/${primaryFil.image}` : 'https://www.nerdymisfits.com/assets/crew_crit.png');
+    return {
+      uid: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      isDraft: true,
+      title: studioState.title || 'Custom 3D Print',
+      note: (studioState.note || '').trim(),
+      engrave: (studioState.engrave || '').trim(),
+      customColors: (studioState.customColors || '').trim(),
+      scale: studioState.scale || pricing.tier.label,
+      scaleKey: pricing.scaleKey,
+      photoDataUrl: studioState.photoDataUrl || '',
+      photoName: studioState.photoName || '',
+      selectedFilaments,
+      colorSummary,
+      quoteImg,
+      ...pricing
+    };
+  }
+
+  function getEffectiveQuoteItems() {
+    const saved = Array.isArray(studioState.quoteItems) ? studioState.quoteItems.slice() : [];
+    if (isCurrentItemDraftComplete()) {
+      saved.push(buildCurrentCustomItemSnapshot());
+    }
+    return saved;
+  }
+
+  function clearCurrentCustomItemFieldsOnly() {
+    studioState.title = 'Custom Articulated Dragon';
+    studioState.customColors = '';
+    studioState.scale = '';
+    studioState.scaleKey = '';
+    studioState.scaleConfirmed = false;
+    studioState.engrave = '';
+    studioState.note = '';
+    studioState.photoDataUrl = '';
+    studioState.photoName = '';
+    studioState.selectedSlots = [null, null, null, null];
+    studioState.activeSlotIdx = 0;
+
+    ['studioNotesInput', 'studioCustomColorsInput', 'studioEngraveInput', 'studioSizeSelect'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    if (typeof window.clearStudioPhoto === 'function') window.clearStudioPhoto();
+    document.querySelectorAll('#studioScaleGrid .duo-scale-card').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('#studioTypeGrid .choice-card-btn').forEach((b, idx) => b.classList.toggle('active', idx === 0));
+    const lbl = document.getElementById('step1SelectedLabel');
+    if (lbl) lbl.textContent = 'Custom Articulated Dragon';
+
+    renderFilamentSlotDock();
+    renderFilamentBentoGrid();
+    renderFilamentInspector();
+  }
+
+  window.addAnotherCustomQuoteItem = function () {
+    updateStudioPreview();
+    if (isCurrentItemDraftComplete()) {
+      const snap = buildCurrentCustomItemSnapshot();
+      snap.isDraft = false;
+      studioState.quoteItems.push(snap);
+      clearCurrentCustomItemFieldsOnly();
+      setInkyWizardStep(1);
+      showToast(`✅ Saved "${snap.title}" (#${studioState.quoteItems.length})! Now customize Item #${studioState.quoteItems.length + 1} for 1 combined quote.`);
+    } else if (studioState.quoteItems.length > 0) {
+      clearCurrentCustomItemFieldsOnly();
+      setInkyWizardStep(1);
+      showToast(`➕ Customize Item #${studioState.quoteItems.length + 1} — all items combine into 1 quote!`);
+    } else {
+      showToast('🔒 Finish Steps 1–3 for your first item before adding another!');
+      setInkyWizardStep(getMaxUnlockedWizardStep());
+    }
+    const shell = document.getElementById('inkyWizardShell');
+    if (shell) shell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.removeCustomQuoteItem = function (uid) {
+    if (uid === '__CURRENT_DRAFT__') {
+      clearCurrentCustomItemFieldsOnly();
+      if (studioState.quoteItems.length === 0) {
+        setInkyWizardStep(1);
+      } else {
+        updateStudioPreview();
+      }
+      showToast('🗑️ Removed current item from quote.');
+      return;
+    }
+    const before = studioState.quoteItems.length;
+    studioState.quoteItems = studioState.quoteItems.filter((it) => it.uid !== uid);
+    if (studioState.quoteItems.length < before) {
+      showToast('🗑️ Removed item from your combined quote.');
+    }
+    if (studioState.quoteItems.length === 0 && !isCurrentItemDraftComplete()) {
+      setInkyWizardStep(1);
+    } else {
+      updateStudioPreview();
+    }
+  };
+
+  function computeCustomPrintEstimate() {
+    const effItems = getEffectiveQuoteItems();
+    const calcItems = effItems.length > 0
+      ? effItems
+      : [computeSingleItemPricing(studioState.scaleConfirmed ? studioState.scaleKey : 'medium', studioState.selectedSlots)];
+
+    const itemCount = effItems.length > 0 ? effItems.length : 1;
+    const baseLow = Math.round(calcItems.reduce((s, it) => s + Number(it.baseLow || 0), 0) * 100) / 100;
+    const baseHigh = Math.round(calcItems.reduce((s, it) => s + Number(it.baseHigh || 0), 0) * 100) / 100;
+    const specialtyFee = Math.round(calcItems.reduce((s, it) => s + Number(it.specialtyFee || 0), 0) * 100) / 100;
+    const hasSpecialty = specialtyFee > 0;
+    const colorCount = calcItems.reduce((s, it) => s + Number(it.colorCount || 0), 0);
+    const extraColors = Math.max(0, colorCount - itemCount);
+    const amsFee = 0; // No per-color fee — up to 4 colors per item included!
+
+    // Pick largest item's tier as primary parcel box for fair combined USPS shipping
+    const sizeRank = { mini: 1, small: 2, medium: 3, large: 4 };
+    let primaryTier = CUSTOM_PRINT_40_MARGIN_RATES.medium;
+    let bestRank = 0;
+    calcItems.forEach((it) => {
+      const k = it.scaleKey || 'medium';
+      const r = sizeRank[k] || 2;
+      if (r > bestRank) {
+        bestRank = r;
+        primaryTier = CUSTOM_PRINT_40_MARGIN_RATES[k] || CUSTOM_PRINT_40_MARGIN_RATES.medium;
+      }
+    });
+    const tier = primaryTier;
 
     const fulf = String(studioState.fulfillment || '📍 Free Pickup: SWFL Market Booth');
     const isShipping = fulf.toLowerCase().includes('us shipping') || (fulf.toLowerCase().includes('shipping') && !fulf.toLowerCase().includes('pickup'));
@@ -1025,13 +1189,18 @@
       const zoneInfo = typeof resolveUspsZoneFromZipOrState === 'function'
         ? resolveUspsZoneFromZipOrState(zip5, stCode)
         : null;
+      const extraBoxFee = Math.max(0, itemCount - 1) * 1.50;
       if (zoneInfo && tier.byZone && tier.byZone[zoneInfo.zone]) {
-        shipFee = tier.byZone[zoneInfo.zone];
+        shipFee = Math.round((tier.byZone[zoneInfo.zone] + extraBoxFee) * 100) / 100;
         hasZipRate = true;
-        shipZoneLabel = `USPS Zone ${zoneInfo.zone} (${zip5 || stCode} • 10-Day Turnaround)`;
+        shipZoneLabel = itemCount > 1
+          ? `Combined USPS Zone ${zoneInfo.zone} (${itemCount} items • ${zip5 || stCode} • 10-Day Turnaround)`
+          : `USPS Zone ${zoneInfo.zone} (${zip5 || stCode} • 10-Day Turnaround)`;
       } else {
-        shipFee = tier.shipCost;
-        shipZoneLabel = `Est. USPS Ground (${tier.label} • 10-Day Turnaround)`;
+        shipFee = Math.round((tier.shipCost + extraBoxFee) * 100) / 100;
+        shipZoneLabel = itemCount > 1
+          ? `Combined Est. USPS Ground (${itemCount} items • 10-Day Turnaround)`
+          : `Est. USPS Ground (${tier.label} • 10-Day Turnaround)`;
       }
     }
 
@@ -1042,6 +1211,8 @@
 
     return {
       tier,
+      itemCount,
+      effectiveItems: effItems,
       baseLow,
       baseHigh,
       colorCount,
@@ -1541,15 +1712,21 @@
 
     const baseLbl = document.getElementById('estLineBaseLabel');
     const baseVal = document.getElementById('estLineBaseVal');
-    if (baseLbl) baseLbl.textContent = `🐉 ${est.tier.label} Custom Print (${studioState.title})`;
-    if (baseVal) baseVal.textContent = `$${est.baseLow} – $${est.baseHigh}`;
+    if (baseLbl) {
+      baseLbl.textContent = est.itemCount > 1
+        ? `🐉 Combined Custom Prints (${est.itemCount} Items)`
+        : `🐉 ${est.tier.label} Custom Print (${studioState.title})`;
+    }
+    if (baseVal) baseVal.textContent = `${fmtEst(est.baseLow)} – ${fmtEst(est.baseHigh)}`;
 
     const amsLbl = document.getElementById('estLineAmsLabel');
     const amsVal = document.getElementById('estLineAmsVal');
     if (amsLbl) {
-      amsLbl.textContent = est.colorCount > 1
-        ? `🎨 Multi-Color Selection (${est.colorCount} of 4 Colors — No Per-Color Fee)`
-        : '🎨 Filament Color Selection (1–4 Colors Included)';
+      amsLbl.textContent = est.itemCount > 1
+        ? `🎨 Live Workshop Colors Across All ${est.itemCount} Items (Up to 4 Each)`
+        : est.colorCount > 1
+          ? `🎨 Multi-Color Selection (${est.colorCount} of 4 Colors — No Per-Color Fee)`
+          : '🎨 Filament Color Selection (1–4 Colors Included)';
     }
     if (amsVal) {
       amsVal.textContent = 'Included ($0.00)';
@@ -1585,12 +1762,79 @@
       const destLoc = [studioState.shipCity, studioState.shipState, studioState.shipZip].filter(Boolean).join(', ');
       shipLiveBox.innerHTML = est.hasZipRate
         ? `📦 <strong style="color:#39ff14;">Actual Est. Shipping: +$${est.shipFee.toFixed(2)}</strong> (${escapeHtml(est.shipZoneLabel)}${destLoc ? ` → ${escapeHtml(destLoc)}` : ''}) — updated total: <strong style="color:#fff;">${fmtEst(est.grandLow)} – ${fmtEst(est.grandHigh)}</strong><br/><span style="color:#fde047;font-weight:700;">⏱️ Est. 10-day turnaround on shipped custom prints.</span>`
-        : `📍 Enter your 5-digit ZIP code above for exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${escapeHtml(est.tier.label)}).<br/><span style="color:#fde047;font-weight:700;">⏱️ Est. 10-day turnaround on shipped custom prints.</span>`;
+        : `📍 Enter your 5-digit ZIP code above for exact USPS Zone shipping from North Port, FL (currently <strong style="color:#00e5ff;">+$${est.shipFee.toFixed(2)}</strong> for ${est.itemCount > 1 ? `${est.itemCount} items` : escapeHtml(est.tier.label)}).<br/><span style="color:#fde047;font-weight:700;">⏱️ Est. 10-day turnaround on shipped custom prints.</span>`;
     }
 
     const ctaText = document.getElementById('submitCustomQuoteBtnText');
     if (ctaText) {
-      ctaText.textContent = `🎲 Lock Estimate (${fmtEst(est.grandLow)}–${fmtEst(est.grandHigh)}) & Send to Crit →`;
+      ctaText.textContent = est.itemCount > 1
+        ? `🎲 Lock 1 Quote for ${est.itemCount} Items (${fmtEst(est.grandLow)}–${fmtEst(est.grandHigh)}) & Send to Crit →`
+        : `🎲 Lock Estimate (${fmtEst(est.grandLow)}–${fmtEst(est.grandHigh)}) & Send to Crit →`;
+    }
+
+    // Render Top Multi-Item Quote Bag Bar (visible whenever 1+ item is already saved in quoteItems)
+    const bagBar = document.getElementById('studioQuoteBagBar');
+    const bagCountEl = document.getElementById('studioQuoteBagCount');
+    const bagTextEl = document.getElementById('studioQuoteBagText');
+    const bagJumpBtn = bagBar ? bagBar.querySelector('.sqb-jump-btn') : null;
+    const savedCount = Array.isArray(studioState.quoteItems) ? studioState.quoteItems.length : 0;
+    if (bagBar) {
+      if (savedCount > 0) {
+        bagBar.style.display = 'flex';
+        const onStep4 = studioState.currentStep === 4;
+        if (bagCountEl) {
+          const badgeNum = onStep4 ? est.itemCount : savedCount;
+          bagCountEl.textContent = onStep4
+            ? `📦 ${badgeNum} ITEM${badgeNum === 1 ? '' : 'S'} IN THIS QUOTE`
+            : `📦 ${badgeNum} ITEM${badgeNum === 1 ? '' : 'S'} SAVED IN QUOTE`;
+        }
+        if (bagTextEl) {
+          bagTextEl.textContent = onStep4
+            ? `All ${est.itemCount} custom item${est.itemCount === 1 ? '' : 's'} combine into 1 single quote (${fmtEst(est.grandLow)}–${fmtEst(est.grandHigh)})!`
+            : `Building Item #${savedCount + 1} — everything combines into 1 single quote!`;
+        }
+        if (bagJumpBtn) bagJumpBtn.style.display = onStep4 ? 'none' : 'inline-flex';
+      } else {
+        bagBar.style.display = 'none';
+      }
+    }
+
+    // Render Step 4 Multi-Item List (when >1 item OR when saved items exist and current draft is empty)
+    const multiWrap = document.getElementById('studioStep4MultiItemsWrap');
+    const multiHeading = document.getElementById('studioStep4MultiHeading');
+    const multiList = document.getElementById('studioStep4MultiItemsList');
+    const singleRecap = document.getElementById('studioStep4SingleItemRecap');
+    const effItems = est.effectiveItems || [];
+    const showMultiMode = effItems.length > 1 || (savedCount > 0 && !isCurrentItemDraftComplete());
+    if (multiWrap && multiList) {
+      if (showMultiMode && effItems.length > 0) {
+        multiWrap.style.display = 'block';
+        if (singleRecap) singleRecap.style.display = 'none';
+        if (multiHeading) multiHeading.textContent = `📦 ITEMS IN THIS COMBINED QUOTE (${effItems.length})`;
+        multiList.innerHTML = effItems.map((it, idx) => {
+          const removeId = it.isDraft ? '__CURRENT_DRAFT__' : it.uid;
+          const swatchesHtml = (it.selectedFilaments || []).map((f) =>
+            `<span class="studio-multi-swatch-pill">C${f.slot}: ${escapeHtml(f.name)}</span>`
+          ).join('');
+          return `
+            <div class="studio-multi-item-card${it.isDraft ? ' is-current-draft' : ''}">
+              <img src="${escapeHtml(it.quoteImg || 'assets/crew_crit.png')}" alt="${escapeHtml(it.title)}" class="studio-multi-item-thumb" />
+              <div class="studio-multi-item-body">
+                <div class="studio-multi-item-top">
+                  <div class="studio-multi-item-title">#${idx + 1}. ${escapeHtml(it.title)}</div>
+                  <div class="studio-multi-item-price">${escapeHtml(it.rangeLabel)}</div>
+                </div>
+                <div class="studio-multi-item-meta">${escapeHtml(it.scale)}${it.note ? ` • "${escapeHtml(it.note.slice(0, 75))}${it.note.length > 75 ? '…' : ''}"` : ''}</div>
+                ${swatchesHtml ? `<div class="studio-multi-item-swatches">${swatchesHtml}</div>` : ''}
+                <button type="button" class="btn-remove-quote-item" onclick="removeCustomQuoteItem('${escapeHtml(removeId)}')">✕ Remove Item</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        multiWrap.style.display = 'none';
+        if (singleRecap) singleRecap.style.display = 'block';
+      }
     }
 
     const harmonyEl = document.getElementById('studioStep4Harmony');
@@ -1643,21 +1887,24 @@
   window.submitCustomQuoteRequest = async function () {
     updateStudioPreview();
 
-    if (!isStep1Complete()) {
-      showToast('🔒 Step 1 Required: Please describe your custom print idea (or upload a photo) first!');
-      setInkyWizardStep(1);
-      document.getElementById('studioNotesInput')?.focus();
-      return;
-    }
-    if (!isStep2Complete()) {
-      showToast('🔒 Step 2 Required: Please pick at least 1 live filament color (up to 4 included)!');
-      setInkyWizardStep(2);
-      return;
-    }
-    if (!isStep3Complete()) {
-      showToast('🔒 Step 3 Required: Please select a print size & scale card!');
-      setInkyWizardStep(3);
-      return;
+    const effectiveItems = getEffectiveQuoteItems();
+    if (effectiveItems.length === 0) {
+      if (!isStep1Complete()) {
+        showToast('🔒 Step 1 Required: Please describe your custom print idea (or upload a photo) first!');
+        setInkyWizardStep(1);
+        document.getElementById('studioNotesInput')?.focus();
+        return;
+      }
+      if (!isStep2Complete()) {
+        showToast('🔒 Step 2 Required: Please pick at least 1 live filament color (up to 4 included)!');
+        setInkyWizardStep(2);
+        return;
+      }
+      if (!isStep3Complete()) {
+        showToast('🔒 Step 3 Required: Please select a print size & scale card!');
+        setInkyWizardStep(3);
+        return;
+      }
     }
     if (!studioState.custName) {
       showToast('📋 Please enter your Full Name so Crit knows who this custom print is for!');
@@ -1698,43 +1945,55 @@
     }
 
     const quoteId = `QUOTE-${Date.now().toString().slice(-6)}`;
-    const chosenFilaments = studioState.selectedSlots
-      .map((f, idx) => (f ? { slot: idx + 1, name: f.name, brand: f.brand, type: f.type, extrusion: f.extrusion, image: f.image || '', swatchBg: f.swatchBg || '' } : null))
-      .filter(Boolean);
-    const chosenLines = chosenFilaments.map((f) => `Color ${f.slot}: ${f.name} [${f.brand} • ${f.type} • ${f.extrusion}]`);
-    const colorSummary = chosenLines.length
-      ? `${chosenLines.join(' | ')}${studioState.customColors ? ` (Placement: ${studioState.customColors})` : ''}`
-      : (studioState.customColors || studioState.color);
-
-    const primaryFil = studioState.selectedSlots.find(Boolean);
-    const quoteImg = studioState.photoDataUrl
-      || (primaryFil && primaryFil.image ? `https://www.nerdymisfits.com/${primaryFil.image}` : 'https://www.nerdymisfits.com/assets/crew_crit.png');
-
     const fmtDollar = (v) => (Number.isInteger(v) ? `$${v}` : `$${v.toFixed(2)}`);
     const rangeLabel = `${fmtDollar(est.grandLow)} – ${fmtDollar(est.grandHigh)}`;
-    const baseRange = `$${est.baseLow} – $${est.baseHigh}`;
+    const baseRange = `${fmtDollar(est.baseLow)} – ${fmtDollar(est.baseHigh)}`;
     const shipLabel = est.isShipping ? `+$${est.shipFee.toFixed(2)} ${est.shipZoneLabel}` : 'FREE ($0.00) SWFL Market Pickup';
-    const estSummary = `${rangeLabel} (40% Margin Base ${baseRange}` +
-      (est.specialtyFee ? ` + $${est.specialtyFee} Specialty` : '') +
+    const estSummary = `${rangeLabel} (${effectiveItems.length} ${effectiveItems.length === 1 ? 'Item' : 'Items'} • Base ${baseRange}` +
+      (est.specialtyFee ? ` + $${est.specialtyFee.toFixed(2)} Specialty` : '') +
       (est.isShipping ? ` + $${est.shipFee.toFixed(2)} ${est.shipZoneLabel})` : ' + FREE Market Pickup)');
 
-    const specParts = [
-      `Est. Total: ${rangeLabel} ($0.00 Due Today)`,
-      `Size: ${studioState.scale}`,
-      `Colors: ${colorSummary}`
-    ];
-    if (est.isShipping && shippingFullAddress) specParts.push(`Ship To: ${shippingFullAddress}`);
-    if (studioState.engrave) specParts.push(`Size/Text Notes: ${studioState.engrave}`);
-    if (studioState.note) specParts.push(`Idea: ${studioState.note}`);
+    const quoteItemsPayload = effectiveItems.map((it, idx) => {
+      const specParts = [
+        `Item Est: ${it.rangeLabel}`,
+        `Size: ${it.scale}`,
+        `Colors: ${it.colorSummary}`
+      ];
+      if (idx === 0 && est.isShipping && shippingFullAddress) specParts.push(`Ship To: ${shippingFullAddress}`);
+      if (it.engrave) specParts.push(`Size/Text Notes: ${it.engrave}`);
+      if (it.note) specParts.push(`Idea: ${it.note}`);
+      return {
+        id: effectiveItems.length > 1 ? `${quoteId}-${idx + 1}` : quoteId,
+        name: effectiveItems.length > 1 ? `Item #${idx + 1}: ${it.title}` : `Custom 3D Print: ${it.title}`,
+        price: 0,
+        qty: 1,
+        image: it.quoteImg,
+        meta: specParts.join(' • ')
+      };
+    });
 
-    const quoteItem = {
-      id: quoteId,
-      name: `Custom 3D Print: ${studioState.title}`,
-      price: 0,
-      qty: 1,
-      image: quoteImg,
-      meta: specParts.join(' • ')
-    };
+    const multiItemsMeta = effectiveItems.map((it, idx) => ({
+      index: idx + 1,
+      title: it.title,
+      scale: it.scale,
+      scaleKey: it.scaleKey,
+      rangeLabel: it.rangeLabel,
+      baseLow: it.baseLow,
+      baseHigh: it.baseHigh,
+      specialtyFee: it.specialtyFee,
+      ideaNote: it.note,
+      engraveNote: it.engrave,
+      colorPlacement: it.customColors,
+      photoAttached: Boolean(it.photoDataUrl),
+      photoName: it.photoName || '',
+      image: it.quoteImg,
+      selectedFilaments: it.selectedFilaments
+    }));
+
+    const firstIt = effectiveItems[0];
+    const combinedProjectTitle = effectiveItems.length > 1
+      ? `${effectiveItems.length} Custom 3D Prints (${effectiveItems.map((x) => x.title).join(' + ')})`
+      : firstIt.title;
 
     const customer = {
       name: studioState.custName,
@@ -1746,6 +2005,7 @@
     };
 
     const customQuoteEstimate = {
+      itemCount: effectiveItems.length,
       rangeLabel,
       baseRange,
       baseLow: est.baseLow,
@@ -1757,15 +2017,16 @@
       shippingFullAddress,
       isShipping: est.isShipping,
       colorCount: est.colorCount,
-      scale: studioState.scale,
+      scale: effectiveItems.length > 1 ? `${effectiveItems.length} Custom Items Combined` : firstIt.scale,
       contactPref: studioState.contactPref,
-      projectTitle: studioState.title,
-      ideaNote: studioState.note,
-      engraveNote: studioState.engrave,
-      colorPlacement: studioState.customColors,
-      photoAttached: Boolean(studioState.photoDataUrl),
-      photoName: studioState.photoName || '',
-      selectedFilaments: chosenFilaments,
+      projectTitle: combinedProjectTitle,
+      ideaNote: effectiveItems.length === 1 ? firstIt.note : '',
+      engraveNote: effectiveItems.length === 1 ? firstIt.engrave : '',
+      colorPlacement: effectiveItems.length === 1 ? firstIt.customColors : '',
+      photoAttached: effectiveItems.some((x) => Boolean(x.photoDataUrl)),
+      photoName: effectiveItems.map((x) => x.photoName).filter(Boolean).join(', '),
+      selectedFilaments: firstIt.selectedFilaments,
+      multiItems: multiItemsMeta,
       summary: estSummary
     };
 
@@ -1778,7 +2039,7 @@
         paymentStatus: 'CUSTOM QUOTE REQUEST (FOR CRIT)',
         customer,
         fulfillment: studioState.fulfillment,
-        items: [quoteItem],
+        items: quoteItemsPayload,
         customQuoteEstimate,
         subtotal: 0,
         shipping: est.shipFee,
@@ -1799,11 +2060,11 @@
 
     showToast(
       emailConfirmed
-        ? `✅ Confirmation emailed to ${studioState.custEmail} & Nerdy Misfits alerted!`
-        : '✅ Custom Print Order sent to Nerdy Misfits! Here is your receipt.'
+        ? `✅ ${effectiveItems.length > 1 ? `${effectiveItems.length}-Item Combined Quote` : 'Confirmation'} emailed to ${studioState.custEmail} & Nerdy Misfits alerted!`
+        : `✅ ${effectiveItems.length > 1 ? `${effectiveItems.length}-Item Combined Quote` : 'Custom Print Order'} sent to Nerdy Misfits! Here is your receipt.`
     );
     if (typeof window.trackAnalyticsEvent === 'function') {
-      window.trackAnalyticsEvent('custom_quote_request', 'inky', `${studioState.title} (${estSummary})`);
+      window.trackAnalyticsEvent('custom_quote_request', 'inky', `${combinedProjectTitle} (${estSummary})`);
     }
 
     // Pop up the full Liquid Glass Receipt with all order details (OK returns to Home screen)
@@ -1815,7 +2076,7 @@
       customerPhone: studioState.custPhone,
       fulfillment: studioState.fulfillment,
       shippingAddress: customer.address,
-      items: [quoteItem],
+      items: quoteItemsPayload,
       subtotal: 0,
       shippingCost: est.shipFee,
       totalCharged: 0,
@@ -1830,6 +2091,7 @@
   };
 
   window.resetInkyCustomStudio = function () {
+    studioState.quoteItems = [];
     studioState.title = 'Custom Articulated Dragon';
     studioState.customColors = '';
     studioState.scale = '';
@@ -3706,10 +3968,11 @@
     // =========================================================================
     const slotCols = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
     const selectedFilaments = Array.isArray(qEst?.selectedFilaments) ? qEst.selectedFilaments : [];
-    const filamentsStripHtml = isQuote && selectedFilaments.length
-      ? `
+    const renderFilamentChipsHtml = (filArr) => {
+      if (!Array.isArray(filArr) || !filArr.length) return '';
+      return `
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:10px;">
-          ${selectedFilaments
+          ${filArr
             .map((f) => {
               const bCol = slotCols[(Number(f.slot || 1) - 1) % 4] || '#34d399';
               const thumb = f.image
@@ -3725,11 +3988,38 @@
                 </div>`;
             })
             .join('')}
-        </div>`
-      : '';
+        </div>`;
+    };
+
+    const multiQuoteItems = Array.isArray(qEst?.multiItems) && qEst.multiItems.length > 1 ? qEst.multiItems : null;
+    const filamentsStripHtml = isQuote && !multiQuoteItems ? renderFilamentChipsHtml(selectedFilaments) : '';
 
     const buildSectionHtml = isQuote
-      ? `
+      ? multiQuoteItems
+        ? `
+        <div style="background:rgba(4,13,12,0.72);border:1px solid rgba(110,231,183,0.34);border-radius:16px;padding:14px;margin-bottom:12px;">
+          <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:9px;">🐉 YOUR COMBINED CUSTOM QUOTE (${multiQuoteItems.length} ITEMS)</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${multiQuoteItems.map((mi, idx) => `
+              <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(110,231,183,0.26);border-radius:12px;padding:10px;">
+                <div style="display:flex;gap:10px;align-items:center;">
+                  ${mi.image ? `<img src="${escapeHtml(mi.image)}" alt="Custom Print" style="width:48px;height:48px;border-radius:9px;object-fit:cover;border:1.5px solid #34d399;flex-shrink:0;background:#040d0c;" />` : ''}
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                      <div style="font-size:14px;font-weight:900;color:#ffffff;line-height:1.2;">#${idx + 1}. ${escapeHtml(mi.title || 'Custom 3D Print')}</div>
+                      <div style="font-size:12px;font-weight:900;color:#39ff14;white-space:nowrap;">${escapeHtml(mi.rangeLabel || '')}</div>
+                    </div>
+                    <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">${escapeHtml(mi.scale || 'Custom Scale')} • ${(mi.selectedFilaments || []).length || 1} Color${((mi.selectedFilaments || []).length || 1) === 1 ? '' : 's'}</div>
+                  </div>
+                </div>
+                ${mi.ideaNote ? `<div style="margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.09);font-size:11.5px;color:#e2e8f0;"><strong style="color:#a7f3d0;">Idea:</strong> ${escapeHtml(mi.ideaNote)}</div>` : ''}
+                ${mi.engraveNote ? `<div style="margin-top:3px;font-size:11px;color:#cbd5e1;"><strong style="color:#a7f3d0;">Dimensions / Text:</strong> ${escapeHtml(mi.engraveNote)}</div>` : ''}
+                ${renderFilamentChipsHtml(mi.selectedFilaments)}
+              </div>
+            `).join('')}
+          </div>
+        </div>`
+        : `
         <div style="background:rgba(4,13,12,0.72);border:1px solid rgba(110,231,183,0.34);border-radius:16px;padding:14px;margin-bottom:12px;">
           <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">🐉 YOUR CUSTOM 3D PRINT BUILD</div>
           <div style="display:flex;gap:12px;align-items:center;">

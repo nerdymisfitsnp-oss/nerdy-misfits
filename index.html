@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@600;700;800&family=Metal+Mania&family=Outfit:wght@600;700;800;900&family=Permanent+Marker&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Righteous&family=Rubik+Glitch&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261208h" />
+  <link rel="stylesheet" href="styles.css?v=20261208i" />
 </head>
 <body>
 
@@ -771,6 +771,17 @@
           </button>
         </div>
 
+        <!-- LIVE MULTI-ITEM CUSTOM QUOTE BAG BAR (Auto-appears once customer saves 1+ item & adds another!) -->
+        <div id="studioQuoteBagBar" class="studio-quote-bag-bar" style="display:none;">
+          <div class="sqb-left">
+            <span class="sqb-badge" id="studioQuoteBagCount">📦 1 ITEM IN QUOTE</span>
+            <span class="sqb-text" id="studioQuoteBagText">Now customizing Item #2 — all items combine into 1 single quote!</span>
+          </div>
+          <button type="button" class="sqb-jump-btn" onclick="setInkyWizardStep(4)">
+            Review &amp; Send 1 Quote →
+          </button>
+        </div>
+
         <!-- ================================================================
              STEP 1: IDEA, EXISTING MODEL, OR PHOTO UPLOAD
              ================================================================ -->
@@ -1084,8 +1095,8 @@
             <div class="inky-step-guide-title">📋 What to do in Step 4 (Final Step):</div>
             <ol class="inky-step-guide-list">
               <li><strong>Check your live estimate</strong> on the left — nothing is charged today (<strong>$0.00 due now</strong>, zero obligation!).</li>
-              <li><strong>Fill in your Name, Phone, and Email</strong>, then pick <strong>Free SWFL Market Pickup ($0)</strong> or <strong>US Shipping</strong> (enter your street &amp; ZIP to calculate actual estimated USPS postage • 10-day turnaround).</li>
-              <li>Tap <strong>🎲 Lock Estimate &amp; Send to Crit →</strong> — you'll get an instant email receipt, and Crit will personally confirm your exact final quote before printing!</li>
+              <li><strong>Want more than 1 custom item?</strong> Tap <strong>➕ Add Another Custom Item to This Quote</strong> below to build extra prints and get <strong>1 single combined quote</strong> for everything!</li>
+              <li><strong>Fill in your Name, Phone, and Email</strong>, pick <strong>Free SWFL Market Pickup ($0)</strong> or <strong>US Shipping</strong>, then tap <strong>🎲 Lock Estimate &amp; Send to Crit →</strong>!</li>
             </ol>
           </div>
           <div class="inky-step4-grid">
@@ -1132,30 +1143,46 @@
                   </div>
                 </div>
 
-                <!-- Selected 4-Color Real-Photo Harmony Strip -->
-                <div style="font-family:var(--font-mono);font-size:0.68rem;font-weight:900;color:#94a3b8;letter-spacing:0.06em;margin-bottom:7px;">
-                  YOUR SELECTED LIVE WORKSHOP FILAMENTS
-                </div>
-                <div class="inky-harmony-4" id="studioStep4Harmony"></div>
-
-                <!-- Compact Spec Recap -->
-                <div style="margin-top:12px;background:rgba(0,0,0,0.38);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:10px 12px;font-size:0.78rem;display:flex;flex-direction:column;gap:4px;">
-                  <div><span style="color:#94a3b8;">Project:</span> <strong id="previewBuildTitle" style="color:#fff;">Custom Articulated Dragon</strong></div>
-                  <div><span style="color:#94a3b8;">Colors:</span> <strong id="previewFilamentText" style="color:var(--neon-cyan);">Red / Blue / Green</strong></div>
-                  <div><span style="color:#94a3b8;">Scale:</span> <strong id="previewScaleFinishText" style="color:var(--neon-volt);">Medium / Display Scale (9&quot;–14&quot;)</strong></div>
-                  <div><span style="color:#94a3b8;">Notes / Dimensions:</span> <strong id="previewEngraveText" style="color:#e2e8f0;">Standard Dimensions</strong></div>
-                  <div style="display:flex;align-items:center;gap:6px;">
-                    <span style="color:#94a3b8;">Reference Photo:</span>
-                    <img id="previewTicketThumbImg" src="" alt="" style="display:none;width:24px;height:24px;border-radius:5px;object-fit:cover;border:1px solid var(--neon-cyan);" />
-                    <strong id="previewRefText" style="color:#cbd5e1;">None Attached</strong>
+                <!-- MULTI-ITEM COMBINED QUOTE LIST (Shows all saved + current items when >1 item!) -->
+                <div id="studioStep4MultiItemsWrap" style="display:none;margin-bottom:12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
+                    <span style="font-family:var(--font-mono);font-size:0.7rem;font-weight:900;color:#00e5ff;letter-spacing:0.06em;" id="studioStep4MultiHeading">
+                      📦 ITEMS IN THIS COMBINED QUOTE (2)
+                    </span>
+                    <span style="font-size:0.68rem;color:#6ee7b7;font-weight:800;">1 Combined Quote!</span>
                   </div>
-                  <div id="previewNoteText" style="color:#cbd5e1;font-size:0.74rem;margin-top:3px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">Describe your idea in Step 1!</div>
+                  <div id="studioStep4MultiItemsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                </div>
+
+                <!-- Selected 4-Color Real-Photo Harmony Strip (Current Item) -->
+                <div id="studioStep4SingleItemRecap">
+                  <div style="font-family:var(--font-mono);font-size:0.68rem;font-weight:900;color:#94a3b8;letter-spacing:0.06em;margin-bottom:7px;">
+                    YOUR SELECTED LIVE WORKSHOP FILAMENTS
+                  </div>
+                  <div class="inky-harmony-4" id="studioStep4Harmony"></div>
+
+                  <!-- Compact Spec Recap -->
+                  <div style="margin-top:12px;background:rgba(0,0,0,0.38);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:10px 12px;font-size:0.78rem;display:flex;flex-direction:column;gap:4px;">
+                    <div><span style="color:#94a3b8;">Project:</span> <strong id="previewBuildTitle" style="color:#fff;">Custom Articulated Dragon</strong></div>
+                    <div><span style="color:#94a3b8;">Colors:</span> <strong id="previewFilamentText" style="color:var(--neon-cyan);">Red / Blue / Green</strong></div>
+                    <div><span style="color:#94a3b8;">Scale:</span> <strong id="previewScaleFinishText" style="color:var(--neon-volt);">Medium / Display Scale (9&quot;–14&quot;)</strong></div>
+                    <div><span style="color:#94a3b8;">Notes / Dimensions:</span> <strong id="previewEngraveText" style="color:#e2e8f0;">Standard Dimensions</strong></div>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <span style="color:#94a3b8;">Reference Photo:</span>
+                      <img id="previewTicketThumbImg" src="" alt="" style="display:none;width:24px;height:24px;border-radius:5px;object-fit:cover;border:1px solid var(--neon-cyan);" />
+                      <strong id="previewRefText" style="color:#cbd5e1;">None Attached</strong>
+                    </div>
+                    <div id="previewNoteText" style="color:#cbd5e1;font-size:0.74rem;margin-top:3px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">Describe your idea in Step 1!</div>
+                  </div>
                 </div>
               </div>
 
-              <div style="margin-top:12px;">
+              <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+                <button type="button" id="addAnotherCustomItemLeftBtn" class="btn-add-another-custom-item" onclick="addAnotherCustomQuoteItem()">
+                  ➕ Add Another Custom Item to This Quote
+                </button>
                 <button type="button" class="inky-wiz-btn-back" style="width:100%;" onclick="setInkyWizardStep(3)">
-                  ← Edit Size, Colors, or Idea
+                  ← Edit Current Item Size, Colors, or Idea
                 </button>
               </div>
             </div>
@@ -1239,7 +1266,10 @@
                 </div>
               </div>
 
-              <div style="margin-top:16px;">
+              <div style="margin-top:16px;display:flex;flex-direction:column;gap:9px;">
+                <button type="button" id="addAnotherCustomItemBtn" class="btn-add-another-custom-item" onclick="addAnotherCustomQuoteItem()">
+                  ➕ Want Another Print? Add Another Item to This Quote
+                </button>
                 <button type="button" id="submitCustomQuoteBtn" class="duo-quote-cta-btn" onclick="submitCustomQuoteRequest()">
                   <span id="submitCustomQuoteBtnText">🎲 Lock Estimate &amp; Send to Crit →</span>
                 </button>
@@ -2001,7 +2031,7 @@
 
   <script src="catalog-data.js?v=20261208d"></script>
   <script src="filament-inventory-data.js?v=20261208d"></script>
-  <script src="app.js?v=20261208h"></script>
+  <script src="app.js?v=20261208i"></script>
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>

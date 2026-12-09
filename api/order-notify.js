@@ -346,6 +346,15 @@ async function prepareInlineEmailAssets(order) {
   selectedFils.forEach((f, idx) => {
     if (f?.image) registerSource(f.image, `fil_${idx}`);
   });
+  const multiQuoteItems = Array.isArray(order.customQuoteEstimate?.multiItems)
+    ? order.customQuoteEstimate.multiItems
+    : [];
+  multiQuoteItems.forEach((mi, mIdx) => {
+    if (mi?.image) registerSource(mi.image, `mitem_${mIdx}`);
+    (Array.isArray(mi?.selectedFilaments) ? mi.selectedFilaments : []).forEach((f, fIdx) => {
+      if (f?.image) registerSource(f.image, `mfil_${mIdx}_${fIdx}`);
+    });
+  });
 
   if (fetchJobs.length > 0) {
     await Promise.all(fetchJobs);
@@ -379,12 +388,11 @@ function buildDirectEmailHtml(order, isCustomerCopy = false, inlineAssets = null
   const slotColors = ['#34d399', '#00e5ff', '#c084fc', '#fbbf24'];
   const selectedFilaments = Array.isArray(qEst?.selectedFilaments) ? qEst.selectedFilaments : [];
 
-  // Live Filament Pills Grid (2-up table rows for 100% mobile email client compatibility)
-  let filamentsGridHtml = '';
-  if (isQuote && selectedFilaments.length > 0) {
+  const buildFilamentsGridTable = (filsArr) => {
+    if (!Array.isArray(filsArr) || filsArr.length === 0) return '';
     const pairs = [];
-    for (let i = 0; i < selectedFilaments.length; i += 2) {
-      pairs.push(selectedFilaments.slice(i, i + 2));
+    for (let i = 0; i < filsArr.length; i += 2) {
+      pairs.push(filsArr.slice(i, i + 2));
     }
     const rowsHtml = pairs
       .map((pair) => {
@@ -413,12 +421,43 @@ function buildDirectEmailHtml(order, isCustomerCopy = false, inlineAssets = null
         return `<tr>${cols}${filler}</tr>`;
       })
       .join('');
-    filamentsGridHtml = `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:10px;">${rowsHtml}</table>`;
-  }
+    return `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:8px;">${rowsHtml}</table>`;
+  };
+
+  const multiItemsArr = Array.isArray(qEst?.multiItems) && qEst.multiItems.length > 1 ? qEst.multiItems : null;
+  const filamentsGridHtml = isQuote && !multiItemsArr ? buildFilamentsGridTable(selectedFilaments) : '';
 
   // Build / Ordered Items Section
   const buildCardHtml = isQuote
-    ? `
+    ? multiItemsArr
+      ? `
+      <div style="background:#061412;border:1px solid rgba(110,231,183,0.34);border-radius:16px;padding:14px;margin-bottom:12px;">
+        <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;">🐉 COMBINED CUSTOM 3D PRINT QUOTE (${multiItemsArr.length} ITEMS)</div>
+        ${multiItemsArr
+          .map((mi, idx) => {
+            const miImg = mi.image ? resolveImg(mi.image) : '';
+            const miFils = Array.isArray(mi.selectedFilaments) ? mi.selectedFilaments : [];
+            return `
+              <div style="background:#0a1c19;border:1px solid rgba(110,231,183,0.28);border-radius:13px;padding:11px;margin-bottom:${idx === multiItemsArr.length - 1 ? '0' : '10px'};">
+                <table role="presentation" style="width:100%;border-collapse:collapse;">
+                  <tr>
+                    ${miImg ? `<td style="width:56px;vertical-align:top;padding-right:10px;"><img src="${escapeHtml(miImg)}" alt="Custom Print" width="50" height="50" style="width:50px;height:50px;border-radius:9px;object-fit:cover;border:1.5px solid #34d399;display:block;background:#040d0c;" /></td>` : ''}
+                    <td style="vertical-align:middle;">
+                      <div style="font-size:14.5px;font-weight:900;color:#ffffff;line-height:1.25;">#${idx + 1}. ${escapeHtml(mi.title || 'Custom 3D Print')}</div>
+                      <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">${escapeHtml(mi.scale || 'Custom Scale')} • ${miFils.length || 1} Color${(miFils.length || 1) === 1 ? '' : 's'}</div>
+                    </td>
+                    ${mi.rangeLabel ? `<td style="vertical-align:top;text-align:right;white-space:nowrap;padding-left:8px;"><span style="font-size:12px;font-weight:900;color:#39ff14;">${escapeHtml(mi.rangeLabel)}</span></td>` : ''}
+                  </tr>
+                </table>
+                ${mi.ideaNote ? `<div style="margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,0.09);font-size:11.5px;color:#e2e8f0;line-height:1.35;"><strong style="color:#a7f3d0;">Idea:</strong> ${escapeHtml(mi.ideaNote)}</div>` : ''}
+                ${mi.engraveNote ? `<div style="margin-top:3px;font-size:11px;color:#cbd5e1;"><strong style="color:#a7f3d0;">Dimensions / Text:</strong> ${escapeHtml(mi.engraveNote)}</div>` : ''}
+                ${mi.colorPlacement ? `<div style="margin-top:3px;font-size:11px;color:#cbd5e1;"><strong style="color:#a7f3d0;">Color Placement:</strong> ${escapeHtml(mi.colorPlacement)}</div>` : ''}
+                ${buildFilamentsGridTable(miFils)}
+              </div>`;
+          })
+          .join('')}
+      </div>`
+      : `
       <div style="background:#061412;border:1px solid rgba(110,231,183,0.34);border-radius:16px;padding:14px;margin-bottom:12px;">
         <div style="font-size:10px;font-weight:900;color:#6ee7b7;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:6px;">🐉 YOUR CUSTOM 3D PRINT BUILD</div>
         <table role="presentation" style="width:100%;border-collapse:collapse;">
@@ -463,8 +502,8 @@ function buildDirectEmailHtml(order, isCustomerCopy = false, inlineAssets = null
   const ledgerRowsHtml = isQuote
     ? `
       <tr>
-        <td style="padding:5px 0;font-size:12.5px;color:#94a3b8;">Base Print (${escapeHtml(qEst?.scale ? qEst.scale.split('(')[1]?.replace(')', '') || 'Custom' : 'Custom')})</td>
-        <td style="padding:5px 0;font-size:13px;font-weight:800;color:#ffffff;text-align:right;">${escapeHtml(qEst?.baseRange || '$16 – $24')}</td>
+        <td style="padding:5px 0;font-size:12.5px;color:#94a3b8;">${multiItemsArr ? `Combined Custom Prints (${multiItemsArr.length} Items)` : `Base Print (${escapeHtml(qEst?.scale ? qEst.scale.split('(')[1]?.replace(')', '') || 'Custom' : 'Custom')})`}</td>
+        <td style="padding:5px 0;font-size:13px;font-weight:800;color:#ffffff;text-align:right;">${escapeHtml(qEst?.baseRange || '$13 – $19')}</td>
       </tr>
       <tr>
         <td style="padding:5px 0;font-size:12.5px;color:#94a3b8;">${qEst?.colorCount || 1} Live Workshop Color${(qEst?.colorCount || 1) === 1 ? '' : 's'}</td>
@@ -804,15 +843,17 @@ async function sendDirectFallbackNotifications(rawOrderPayload) {
 
   const sendPhonePushTask = async () => {
     const phoneResults = {};
-    const itemSummary = (orderPayload.items || []).slice(0, 3).map((i) => i.name || '3D Print').join(', ');
+    const allItems = Array.isArray(orderPayload.items) ? orderPayload.items : [];
+    const itemCount = Number(qEst?.itemCount || allItems.length || 1);
+    const itemSummary = allItems.slice(0, 4).map((i) => i.name || '3D Print').join(', ');
     const shipAddrLine = !pickupInfo.isPickup && (qEst?.shippingFullAddress || orderPayload.shippingAddress)
       ? `\nShip To: ${String(qEst?.shippingFullAddress || orderPayload.shippingAddress).slice(0, 120)}`
       : '';
     const pushTitle = isQuote
-      ? `Nerdy Misfits Custom Quote #${orderPayload.orderId}${qEst?.rangeLabel ? ` (${qEst.rangeLabel})` : ''}`
+      ? `Nerdy Misfits ${itemCount > 1 ? `${itemCount}-Item ` : ''}Custom Quote #${orderPayload.orderId}${qEst?.rangeLabel ? ` (${qEst.rangeLabel})` : ''}`
       : `Nerdy Misfits Order #${orderPayload.orderId} ($${Number(orderPayload.totalCharged || 0).toFixed(2)})`;
     const pushBody = isQuote
-      ? `NEW CUSTOM PRINT ORDER!\nFrom: ${orderPayload.customerName}\nPhone: ${orderPayload.customerPhone || 'N/A'}\nEmail: ${orderPayload.customerEmail}\nEst: ${qEst?.rangeLabel || 'Quote Req'} (${orderPayload.fulfillment})${shipAddrLine}\nItem: ${itemSummary}\nSpecs: ${String(orderPayload.items?.[0]?.meta || '').slice(0, 160)}`
+      ? `NEW ${itemCount > 1 ? `${itemCount}-ITEM ` : ''}CUSTOM PRINT QUOTE!\nFrom: ${orderPayload.customerName}\nPhone: ${orderPayload.customerPhone || 'N/A'}\nEmail: ${orderPayload.customerEmail}\nEst: ${qEst?.rangeLabel || 'Quote Req'} (${orderPayload.fulfillment})${shipAddrLine}\nItem${itemCount > 1 ? 's' : ''}: ${itemSummary}\nSpecs: ${String(allItems[0]?.meta || '').slice(0, 160)}`
       : `NEW PAID ORDER: $${Number(orderPayload.totalCharged || 0).toFixed(2)}!\nCustomer: ${orderPayload.customerName} (${orderPayload.customerPhone || orderPayload.customerEmail})\nMethod: ${orderPayload.fulfillment}${shipAddrLine}\nItems: ${itemSummary}`;
 
     try {
