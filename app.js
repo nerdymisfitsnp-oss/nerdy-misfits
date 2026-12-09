@@ -2331,9 +2331,9 @@
   const ORDER_NOTIFY_EDGE_URL = 'https://axavvrqyzpwsczpiwmua.supabase.co/functions/v1/misfits-order-email';
 
   window.sendMisfitOrderNotification = async function (orderPayload) {
-    // Route through /api/order-notify first: it invokes Supabase Edge Function
-    // server-side AND automatically falls back to direct Gmail SMTP + Customer
-    // Confirmation + ntfy/SMS push if Supabase is quota-restricted (402).
+    // Route exclusively through /api/order-notify (single authoritative sender with DB save + dedupe)
+    // so emails and ntfy push alerts NEVER double-fire!
+    let shouldTryEdgeFallback = false;
     try {
       const res = await fetch('/api/order-notify', {
         method: 'POST',
@@ -2343,17 +2343,27 @@
       if (res.ok) {
         return await res.json();
       }
-    } catch (_) {}
-    try {
-      const res2 = await fetch(ORDER_NOTIFY_EDGE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderPayload)
-      });
-      if (res2.ok) {
-        return await res2.json();
+      // Only fall back to Edge Function if /api/order-notify does not exist (e.g. static local preview)
+      if (res.status === 404 || res.status === 405) {
+        shouldTryEdgeFallback = true;
       }
-    } catch (_) {}
+    } catch (_) {
+      if (window.location.protocol === 'file:') {
+        shouldTryEdgeFallback = true;
+      }
+    }
+    if (shouldTryEdgeFallback) {
+      try {
+        const res2 = await fetch(ORDER_NOTIFY_EDGE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(orderPayload)
+        });
+        if (res2.ok) {
+          return await res2.json();
+        }
+      } catch (_) {}
+    }
     return null;
   };
 

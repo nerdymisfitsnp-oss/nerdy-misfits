@@ -1,9 +1,9 @@
 // ============================================================================
-// NERDY MISFITS — ORDER & CUSTOM PRINT NOTIFICATION ENGINE (/api/order-notify)
-// 1. Primary path: Supabase Edge Function (misfits-order-email) + DB record
-// 2. Built-in Direct Fallback (Gmail SMTP + Customer Confirmation Email +
-//    ntfy Lock-Screen Push + SMS Textbelt/Twilio) so notifications NEVER drop
-//    even if Supabase hits a quota / 402 restriction!
+// NERDY MISFITS — SINGLE-SOURCE ORDER & CUSTOM PRINT NOTIFICATION ENGINE
+// (/api/order-notify)
+// Single authoritative sender (Gmail SMTP Concept 1 Boarding Pass + Customer
+// Confirmation + single ntfy Lock-Screen Push + direct Supabase misfits_orders
+// DB persistence + strict orderId deduplication so emails & ntfy NEVER double-fire!)
 // ============================================================================
 import nodemailer from 'nodemailer';
 
@@ -13,10 +13,91 @@ const SITE_ORIGIN = 'https://www.nerdymisfits.com';
 const DEFAULT_SMS_PHONES = ['+19412661801', '+19412660475'];
 const DEFAULT_NTFY_TOPIC = 'nm-misfits-hq-941x7';
 
-const SUPABASE_EDGE_URL = 'https://axavvrqyzpwsczpiwmua.supabase.co/functions/v1/misfits-order-email';
 const SUPABASE_REST_URL = 'https://axavvrqyzpwsczpiwmua.supabase.co/rest/v1';
 const SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4YXZ2cnF5enB3c2N6cGl3bXVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwMTA4MDksImV4cCI6MjEwNzU4NjgwOX0.XvOWwBlOBjGYxkQrD8eZvnaWaKb0qMW9HVtWhlnI6Yo';
+
+// In-memory dedupe cache (5-min TTL per warm serverless instance) to stop rapid double-clicks
+const recentSentOrders = new Map();
+const DEDUPE_TTL_MS = 5 * 60 * 1000;
+
+function isRecentlySent(orderId) {
+  const key = String(orderId || '').trim().toUpperCase();
+  if (!key) return false;
+  const ts = recentSentOrders.get(key);
+  if (!ts) return false;
+  if (Date.now() - ts > DEDUPE_TTL_MS) {
+    recentSentOrders.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function markRecentlySent(orderId) {
+  const key = String(orderId || '').trim().toUpperCase();
+  if (key) recentSentOrders.set(key, Date.now());
+}
+
+async function fetchSupabaseOrder(orderId) {
+  const key = String(orderId || '').trim();
+  if (!key) return null;
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(
+      `${SUPABASE_REST_URL}/misfits_orders?order_id=eq.${encodeURIComponent(key)}&select=*&limit=1`,
+      {
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+        signal: controller.signal
+      }
+    );
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function upsertSupabaseOrder(orderPayload, emailSent, extraFields = {}) {
+  try {
+    const row = {
+      order_id: orderPayload.orderId,
+      customer_name: orderPayload.customerName,
+      customer_email: orderPayload.customerEmail,
+      customer_phone: orderPayload.customerPhone,
+      shipping_address: orderPayload.shippingAddress,
+      fulfillment: orderPayload.fulfillment,
+      items: Array.isArray(orderPayload.items) ? orderPayload.items : [],
+      subtotal: Number(orderPayload.subtotal || 0),
+      shipping_cost: Number(orderPayload.shippingCost || 0),
+      total_charged: Number(orderPayload.totalCharged || 0),
+      free_mystery_mini: Boolean(orderPayload.freeMysteryMini),
+      notify_email: orderPayload.notifyEmail || DEFAULT_NOTIFY_EMAIL,
+      email_sent: Boolean(emailSent),
+      status: orderPayload.paymentStatus || 'PAID (Square Verified)',
+      ...extraFields
+    };
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(`${SUPABASE_REST_URL}/misfits_orders?on_conflict=order_id`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify([row]),
+      signal: controller.signal
+    });
+    clearTimeout(t);
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
 
 const SWFL_MARKET_DIRECTORY = [
   {
@@ -689,6 +770,10 @@ async function sendDirectFallbackNotifications(rawOrderPayload) {
     if (!custEmail.includes('@') || custEmail.toLowerCase() === 'guest@nerdymisfits.com') {
       return { customerEmail: custEmail, customerReceiptSent: false, customerMessageId: null, customerEmailError: `Invalid or missing customerEmail: "${custEmail}"` };
     }
+    // Avoid sending a second self-addressed email into nerdymisfitsnp@gmail.com when the owner tests with their own address!
+    if (custEmail.toLowerCase() === notifyEmail.toLowerCase()) {
+      return { customerEmail: custEmail, customerReceiptSent: false, customerMessageId: null, skippedDuplicateOwnerEmail: true, customerEmailError: null };
+    }
     const custMail = buildDirectEmailHtml(orderPayload, true, inlineAssets);
     const custText = buildPlainTextEmail(orderPayload, pickupInfo, true);
     const custSubject = isQuote
@@ -821,7 +906,7 @@ export default async function handler(req, res) {
     const action = String(body.action || 'confirm_paid').trim();
     const targetEmail = body.notifyEmail || process.env.ORDER_NOTIFY_EMAIL || DEFAULT_NOTIFY_EMAIL;
 
-    // MODE A: SYNC PENDING SQUARE PAYMENTS
+    // MODE A: SYNC PENDING SQUARE PAYMENTS (single-fire via Vercel engine + DB flag)
     if (action === 'sync_square_payments') {
       const accessToken = process.env.SQUARE_ACCESS_TOKEN;
       if (!accessToken) {
@@ -829,7 +914,7 @@ export default async function handler(req, res) {
       }
 
       const pendingRes = await fetch(
-        `${SUPABASE_REST_URL}/misfits_orders?email_sent=eq.false&select=order_id,square_order_id&order=created_at.desc&limit=15`,
+        `${SUPABASE_REST_URL}/misfits_orders?email_sent=eq.false&select=*&order=created_at.desc&limit=15`,
         { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
       );
       if (!pendingRes.ok) {
@@ -838,8 +923,9 @@ export default async function handler(req, res) {
 
       const pendingOrders = await pendingRes.json();
       const confirmedIds = [];
+      const syncTimestamp = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST';
       for (const row of pendingOrders || []) {
-        if (!row.square_order_id) continue;
+        if (!row.square_order_id || isRecentlySent(row.order_id)) continue;
         try {
           const sqRes = await fetch(`https://connect.squareup.com/v2/orders/${row.square_order_id}`, {
             headers: { 'Square-Version': '2024-10-17', Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
@@ -850,58 +936,36 @@ export default async function handler(req, res) {
             Array.isArray(sqOrder?.tenders) &&
             sqOrder.tenders.some((t) => !t.card_details?.status || t.card_details.status === 'CAPTURED' || t.card_details.status === 'AUTHORIZED');
           if (hasPaidTender || sqOrder?.state === 'COMPLETED') {
-            const notifyRes = await fetch(SUPABASE_EDGE_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'confirm_paid', orderId: row.order_id, paymentStatus: 'PAID (Square Verified)' })
+            markRecentlySent(row.order_id);
+            const rowPayload = {
+              orderId: row.order_id,
+              customerName: row.customer_name || 'Misfit Customer',
+              customerEmail: row.customer_email || 'guest@nerdymisfits.com',
+              customerPhone: row.customer_phone || '',
+              shippingAddress: row.shipping_address || '',
+              fulfillment: row.fulfillment || '🚚 US Shipping',
+              items: Array.isArray(row.items) ? row.items : [],
+              subtotal: Number(row.subtotal || 0),
+              shippingCost: Number(row.shipping_cost || 0),
+              totalCharged: Number(row.total_charged || 0),
+              freeMysteryMini: Boolean(row.free_mystery_mini),
+              paymentStatus: 'PAID (Square Verified)',
+              notifyEmail: row.notify_email || targetEmail,
+              timestamp: syncTimestamp
+            };
+            await upsertSupabaseOrder(rowPayload, true, {
+              square_order_id: row.square_order_id,
+              square_payment_link_id: row.square_payment_link_id || null
             });
-            if (notifyRes.ok) confirmedIds.push(row.order_id);
+            await sendDirectFallbackNotifications(rowPayload);
+            confirmedIds.push(row.order_id);
           }
         } catch (_) {}
       }
       return res.status(200).json({ ok: true, synced: confirmedIds.length, confirmedIds });
     }
 
-    // MODE B: TRY SUPABASE EDGE FUNCTION FIRST (with tight 1.5s timeout so 402/slow responses never stall!)
-    try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 1500);
-      const edgeRes = await fetch(SUPABASE_EDGE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, notifyEmail: targetEmail }),
-        signal: controller.signal
-      });
-      clearTimeout(t);
-      if (edgeRes.ok) {
-        const edgeData = await edgeRes.json();
-        return res.status(200).json(edgeData);
-      }
-    } catch (_) {}
-
-    // MODE C: DIRECT VERCEL FALLBACK (runs automatically if Supabase returns 402 / unreachable!)
-    if (action === 'stage_checkout') {
-      const pickupInfo = resolvePickupDetails({ fulfillment: body.fulfillment, shippingAddress: body.customer?.address || body.shippingAddress });
-      return res.status(200).json({ ok: true, staged: true, via: 'vercel_direct_fallback', orderId: body.orderId, pickupInfo });
-    }
-
     const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) + ' EST';
-    if (action === 'test_phone_push') {
-      const { deliveryResults } = await sendDirectFallbackNotifications({
-        orderId: 'QUOTE-TEST99',
-        customerName: "Crit's Test Alert",
-        customerPhone: '941-266-1801',
-        customerEmail: DEFAULT_NOTIFY_EMAIL,
-        fulfillment: '🎲 Custom Quote (Phone/Email)',
-        paymentStatus: 'CUSTOM QUOTE TEST',
-        items: [{ name: 'Custom Articulated Dragon (Test Alert)', qty: 1, meta: 'Medium (9"-14") • Live Workshop Silk' }],
-        totalCharged: 0,
-        notifyEmail: targetEmail,
-        timestamp
-      });
-      return res.status(200).json({ ok: true, tested: true, phoneResults: deliveryResults.phoneNotifications });
-    }
-
     const custObj = body.customer || {};
     const orderPayload = {
       orderId: body.orderId || `NM-${Date.now().toString().slice(-6)}`,
@@ -922,7 +986,67 @@ export default async function handler(req, res) {
       timestamp
     };
 
+    // MODE B: STAGE CHECKOUT (Save to Supabase misfits_orders with email_sent=false; NO alert yet!)
+    if (action === 'stage_checkout') {
+      orderPayload.paymentStatus = 'Awaiting Square Payment';
+      const dbSaved = await upsertSupabaseOrder(orderPayload, false, {
+        square_order_id: body.squareOrderId || null,
+        square_payment_link_id: body.squarePaymentLinkId || null
+      });
+      const pickupInfo = resolvePickupDetails(orderPayload);
+      return res.status(200).json({ ok: true, staged: true, dbSaved, via: 'vercel_single_engine', orderId: orderPayload.orderId, pickupInfo });
+    }
+
+    // MODE C: TEST PHONE PUSH (1 single test alert)
+    if (action === 'test_phone_push') {
+      const { deliveryResults } = await sendDirectFallbackNotifications({
+        orderId: 'QUOTE-TEST99',
+        customerName: "Crit's Test Alert",
+        customerPhone: '941-266-1801',
+        customerEmail: DEFAULT_NOTIFY_EMAIL,
+        fulfillment: '🎲 Custom Quote (Phone/Email)',
+        paymentStatus: 'CUSTOM QUOTE TEST',
+        items: [{ name: 'Custom Articulated Dragon (Test Alert)', qty: 1, meta: 'Medium (9"-14") • Live Workshop Silk' }],
+        totalCharged: 0,
+        notifyEmail: targetEmail,
+        timestamp
+      });
+      return res.status(200).json({ ok: true, tested: true, phoneResults: deliveryResults.phoneNotifications });
+    }
+
+    // MODE D: CONFIRM PAID / CUSTOM QUOTE (STRICT SINGLE-FIRE — ZERO DUPLICATES!)
+    const forceResend = Boolean(body.forceResend);
+    if (!forceResend) {
+      if (isRecentlySent(orderPayload.orderId)) {
+        const pickupInfo = resolvePickupDetails(orderPayload);
+        return res.status(200).json({ ok: true, alreadySent: true, orderId: orderPayload.orderId, pickupInfo });
+      }
+      const existingRow = await fetchSupabaseOrder(orderPayload.orderId);
+      if (existingRow && existingRow.email_sent === true) {
+        markRecentlySent(orderPayload.orderId);
+        const pickupInfo = resolvePickupDetails(orderPayload);
+        return res.status(200).json({ ok: true, alreadySent: true, orderId: orderPayload.orderId, pickupInfo });
+      }
+      // If returning from Square redirect without full payload in body, hydrate from staged Supabase row
+      if (existingRow) {
+        if (!orderPayload.items.length && Array.isArray(existingRow.items)) orderPayload.items = existingRow.items;
+        if (orderPayload.customerName === 'Misfit Customer' && existingRow.customer_name) orderPayload.customerName = existingRow.customer_name;
+        if (orderPayload.customerEmail === 'guest@nerdymisfits.com' && existingRow.customer_email) orderPayload.customerEmail = existingRow.customer_email;
+        if (!orderPayload.customerPhone && existingRow.customer_phone) orderPayload.customerPhone = existingRow.customer_phone;
+        if (!orderPayload.shippingAddress && existingRow.shipping_address) orderPayload.shippingAddress = existingRow.shipping_address;
+        if (!orderPayload.totalCharged && existingRow.total_charged) orderPayload.totalCharged = Number(existingRow.total_charged);
+        if (!orderPayload.subtotal && existingRow.subtotal) orderPayload.subtotal = Number(existingRow.subtotal);
+        if (!orderPayload.shippingCost && existingRow.shipping_cost) orderPayload.shippingCost = Number(existingRow.shipping_cost);
+      }
+    }
+
+    // Lock dedupe immediately before dispatching so concurrent requests cannot double-fire
+    markRecentlySent(orderPayload.orderId);
+    const dbSaved = await upsertSupabaseOrder(orderPayload, true);
+
     const { pickupInfo, deliveryResults } = await sendDirectFallbackNotifications(orderPayload);
+    deliveryResults.via = 'vercel_single_engine';
+    deliveryResults.dbSaved = dbSaved;
     return res.status(200).json({
       ok: true,
       orderId: orderPayload.orderId,
